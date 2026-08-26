@@ -10,6 +10,8 @@ import CustomButton from "@components/CustomButton";
 import { useTheme } from "@react-navigation/native";
 import { ButtonText } from "@components/ui/button";
 
+import { SHEET_CLOSE_ANIMATION, SHEET_OPEN_ANIMATION } from "./animation";
+
 const AddCategorySheet = (props: SheetProps<"add-category-sheet">) => {
   const [categoryName, setCategoryName] = useState("");
 
@@ -19,6 +21,8 @@ const AddCategorySheet = (props: SheetProps<"add-category-sheet">) => {
   return (
     <ActionSheet
       gestureEnabled
+      openAnimationConfig={SHEET_OPEN_ANIMATION}
+      closeAnimationConfig={SHEET_CLOSE_ANIMATION}
       id={props.sheetId}
       containerStyle={{
         backgroundColor: colors.border,

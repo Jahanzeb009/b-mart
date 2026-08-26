@@ -16,6 +16,8 @@ import CustomImage from "@components/CustomImage";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { HelperText, IconButton } from "react-native-paper";
 
+import { SHEET_CLOSE_ANIMATION, SHEET_OPEN_ANIMATION } from "./animation";
+
 const getAllImageUrls = async (path = "images/products") => {
   try {
     // const reference = ref(storage, path);
@@ -92,6 +94,8 @@ const UploadedImagesSheet = (props: SheetProps<"uploaded-images-sheet">) => {
   return (
     <ActionSheet
       gestureEnabled
+      openAnimationConfig={SHEET_OPEN_ANIMATION}
+      closeAnimationConfig={SHEET_CLOSE_ANIMATION}
       id={props.sheetId}
       snapPoints={[70, 100]}
       containerStyle={{

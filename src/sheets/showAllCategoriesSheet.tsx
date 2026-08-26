@@ -9,6 +9,8 @@ import { selectionAsync } from "expo-haptics";
 import { Text } from "@components/ui/text";
 import { Box } from "@components/ui/box";
 
+import { SHEET_CLOSE_ANIMATION, SHEET_OPEN_ANIMATION } from "./animation";
+
 const ShowAllCategoriesSheet = (
   props: SheetProps<"show-all-categories-sheet">
 ) => {
@@ -18,6 +20,8 @@ const ShowAllCategoriesSheet = (
   return (
     <ActionSheet
       gestureEnabled
+      openAnimationConfig={SHEET_OPEN_ANIMATION}
+      closeAnimationConfig={SHEET_CLOSE_ANIMATION}
       id={props.sheetId}
       statusBarTranslucent
       containerStyle={{

@@ -5,6 +5,8 @@ import { Platform, useWindowDimensions, View } from "react-native";
 import ActionSheet, { SheetProps } from "react-native-actions-sheet";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { SHEET_CLOSE_ANIMATION, SHEET_OPEN_ANIMATION } from "./animation";
+
 const ImageViewSheet = (props: SheetProps<"image-view-sheet">) => {
 
   const { colors } = useTheme();
@@ -14,6 +16,8 @@ const ImageViewSheet = (props: SheetProps<"image-view-sheet">) => {
   return (
     <ActionSheet
       gestureEnabled
+      openAnimationConfig={SHEET_OPEN_ANIMATION}
+      closeAnimationConfig={SHEET_CLOSE_ANIMATION}
       id={props.sheetId}
       containerStyle={{
         backgroundColor: 'black',

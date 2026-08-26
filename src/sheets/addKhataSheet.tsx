@@ -27,6 +27,8 @@ import { supabase } from "../network/supabase";
 import type { User as TUser } from "@supabase/supabase-js";
 import { Text } from "../components/ui/text";
 
+import { SHEET_CLOSE_ANIMATION, SHEET_OPEN_ANIMATION } from "./animation";
+
 const AddKhataSheet = (props: SheetProps<"add-khata-sheet">) => {
   const { colors } = useTheme();
 
@@ -137,6 +139,8 @@ const AddKhataSheet = (props: SheetProps<"add-khata-sheet">) => {
   return (
     <ActionSheet
       gestureEnabled
+      openAnimationConfig={SHEET_OPEN_ANIMATION}
+      closeAnimationConfig={SHEET_CLOSE_ANIMATION}
       id={props.sheetId}
       keyboardHandlerEnabled={false}
       containerStyle={{
