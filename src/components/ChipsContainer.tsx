@@ -20,7 +20,7 @@ export const ChipsContainer = forwardRef<
   const { dark, colors } = useTheme();
 
   const sortedCategories = useMemo(() => {
-    const filtered = categories.filter((c) => c.name !== "all");
+    const filtered = categories?.filter((c) => c.name !== "all") ?? [];
     return [ALL_CATEGORY, ...filtered];
   }, [categories]);
 

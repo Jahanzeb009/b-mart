@@ -49,8 +49,12 @@ export const createCategory = async (categoryName: string) => {
 
 const getCategories = async (): Promise<ProductCategoryTypes[]> => {
   try {
-    const { data } = await supabase.from(TABLES.categories).select("*");
-    return data as ProductCategoryTypes[];
+    const { data, error } = await supabase.from(TABLES.categories).select("*");
+    if (error) {
+      ErrorLog("Error fetching categories", error);
+      return [];
+    }
+    return (data ?? []) as ProductCategoryTypes[];
   } catch (error) {
     ErrorLog("Error fetching categories", error);
     return [];

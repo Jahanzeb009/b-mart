@@ -123,6 +123,7 @@ const Home = () => {
   const _getCategories = useCallback(async () => {
     try {
       const cats = await getCategories();
+      if (!Array.isArray(cats)) return;
       setCategories((prev) => {
         if (JSON.stringify(prev) === JSON.stringify(cats)) return prev;
         AsyncStorage.setItem("@categories", JSON.stringify(cats));
@@ -137,7 +138,8 @@ const Home = () => {
     AsyncStorage.getItem("@categories").then((cached) => {
       if (cached) {
         try {
-          setCategories(JSON.parse(cached));
+          const parsed = JSON.parse(cached);
+          if (Array.isArray(parsed)) setCategories(parsed);
         } catch {}
       }
       _getCategories();
