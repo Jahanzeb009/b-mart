@@ -1,5 +1,5 @@
 import { useTheme } from "@react-navigation/native";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Alert, TouchableOpacity, View } from "react-native";
 import ActionSheet, {
   ScrollView,
@@ -11,7 +11,10 @@ import { Heading } from "../components/ui/heading";
 import { VStack } from "../components/ui/vstack";
 import CustomInput from "../components/CustomInput";
 import { Banknote, FileText, User } from "lucide-react-native";
-import { calculateTotal } from "../helper";
+import { formatAmount, parseKhata } from "../helper";
+import CalcGhostText, {
+  CALC_FONT,
+} from "../components/Khata/CalcGhostText";
 import { HStack } from "../components/ui/hstack";
 import { Button, ButtonText } from "../components/ui/button";
 import { sendKhataPush } from "../network/push";
@@ -47,7 +50,11 @@ const AddKhataSheet = (props: SheetProps<"add-khata-sheet">) => {
     description: "",
   });
 
-  const [totalAmount, setTotalAmount] = useState("0");
+  const breakdown = useMemo(
+    () => parseKhata(userInput.description),
+    [userInput.description],
+  );
+  const totalAmount = formatAmount(breakdown.total);
 
   const inputRefs = useRef<Record<string, any>>({});
 
@@ -61,7 +68,6 @@ const AddKhataSheet = (props: SheetProps<"add-khata-sheet">) => {
       cust_name: "",
       description: "",
     });
-    setTotalAmount("0");
   };
 
   const handleSave = async () => {
@@ -150,9 +156,6 @@ const AddKhataSheet = (props: SheetProps<"add-khata-sheet">) => {
           setUserInput({
             cust_name: editingItem.cust_name ?? "",
             description: editingItem.description ?? "",
-          });
-          calculateTotal(editingItem.description ?? "", (sum) => {
-            setTotalAmount(sum);
           });
           setTimeout(() => {
             inputRefs.current.cust_desc?.focus();
@@ -262,20 +265,17 @@ const AddKhataSheet = (props: SheetProps<"add-khata-sheet">) => {
             ref={getRef("cust_desc")}
             label="Description"
             multiline
+            allowFontScaling={false}
             textAlignVertical="top"
-            style={{ minHeight: 100 }}
+            style={{ minHeight: 100, ...CALC_FONT }}
             containerStyle={{ alignItems: "flex-start" }}
-            placeholder="Items, notes, or details..."
+            placeholder={"Items, notes, or details...\nuse * to calculate, e.g. soap *2x50"}
             value={userInput.description}
+            overlay={<CalcGhostText lines={breakdown.lines} />}
             leftIcon={
               <FileText color={colors.text} style={{ marginTop: 15 }} />
             }
-            onChangeText={(value) => {
-              handleUserInput("description")(value);
-              calculateTotal(value, (sum) => {
-                setTotalAmount(sum);
-              });
-            }}
+            onChangeText={handleUserInput("description")}
           />
         </VStack>
 

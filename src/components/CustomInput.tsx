@@ -6,12 +6,29 @@ import React, {
   useState,
 } from "react";
 import { useTheme } from "@react-navigation/native";
-import { Platform, Pressable, TextInput, View, ViewStyle } from "react-native";
+import {
+  Platform,
+  Pressable,
+  StyleSheet,
+  TextInput,
+  View,
+  ViewStyle,
+} from "react-native";
 import Animated, {
   useAnimatedStyle,
   withTiming,
 } from "react-native-reanimated";
 import { Text } from "./ui/text";
+
+/**
+ * Vertical padding applied to the inner TextInput. An overlay that has to line
+ * up with the typed text glyph-for-glyph must use the exact same value.
+ */
+export const INPUT_VERTICAL_PADDING = Platform.select({
+  android: 5,
+  ios: 8,
+  default: 5,
+});
 
 type CustomTextInputProps = {
   label?: string;
@@ -19,6 +36,8 @@ type CustomTextInputProps = {
   pressableStyle?: ViewStyle;
   leftIcon?: JSX.Element;
   rightIcon?: JSX.Element;
+  /** Rendered behind the text, sized to the input box. Not touchable. */
+  overlay?: React.ReactNode;
 } & TextInput["props"];
 
 const CustomInput = forwardRef<TextInput, CustomTextInputProps>(
@@ -30,6 +49,7 @@ const CustomInput = forwardRef<TextInput, CustomTextInputProps>(
       style,
       leftIcon,
       rightIcon,
+      overlay,
       ...rest
     },
     ref,
@@ -92,25 +112,35 @@ const CustomInput = forwardRef<TextInput, CustomTextInputProps>(
               {label}
             </Text>
           )}
-          <TextInput
-            ref={inputRef}
-            onFocus={() => setIsFocused(true)}
-            onBlur={() => setIsFocused(false)}
-            placeholderTextColor={"grey"}
-            selectionColor={colors.primary}
-            style={[
-              {
-                color: colors.text,
-                outline: "none",
-                paddingVertical: Platform.select({
-                  android: 5,
-                  ios: 8,
-                }),
-              },
-              style,
-            ]}
-            {...rest}
-          />
+          <View>
+            {overlay && (
+              <View
+                pointerEvents="none"
+                style={StyleSheet.absoluteFill}
+                accessibilityElementsHidden
+                importantForAccessibility="no-hide-descendants"
+              >
+                {overlay}
+              </View>
+            )}
+            <TextInput
+              ref={inputRef}
+              onFocus={() => setIsFocused(true)}
+              onBlur={() => setIsFocused(false)}
+              placeholderTextColor={"grey"}
+              selectionColor={colors.primary}
+              style={[
+                {
+                  color: colors.text,
+                  outline: "none",
+                  paddingVertical: INPUT_VERTICAL_PADDING,
+                  backgroundColor: "transparent",
+                },
+                style,
+              ]}
+              {...rest}
+            />
+          </View>
         </Pressable>
         {rightIcon}
       </Animated.View>
