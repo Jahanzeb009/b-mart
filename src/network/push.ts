@@ -1,4 +1,4 @@
-import { supabase } from "./supabase";
+import { ensureSession } from "./supabase";
 
 const PUSH_ENDPOINT = "https://www.jahanzeb.dev/api/push";
 
@@ -9,8 +9,8 @@ type KhataPushPayload = {
 
 export async function sendKhataPush(payload: KhataPushPayload): Promise<void> {
   try {
-    const { data } = await supabase.auth.getSession();
-    const token = data.session?.access_token;
+    const session = await ensureSession();
+    const token = session?.access_token;
     if (!token) return;
 
     const res = await fetch(PUSH_ENDPOINT, {
