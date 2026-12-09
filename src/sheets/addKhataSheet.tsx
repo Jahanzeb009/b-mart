@@ -1,5 +1,5 @@
 import { useTheme } from "@react-navigation/native";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Alert, TouchableOpacity, View } from "react-native";
 import ActionSheet, {
   ScrollView,
@@ -12,9 +12,7 @@ import { VStack } from "../components/ui/vstack";
 import CustomInput from "../components/CustomInput";
 import { Banknote, FileText, User } from "lucide-react-native";
 import { formatAmount, parseKhata } from "../helper";
-import CalcGhostText, {
-  CALC_FONT,
-} from "../components/Khata/CalcGhostText";
+import CalcGhostText, { CALC_FONT } from "../components/Khata/CalcGhostText";
 import { HStack } from "../components/ui/hstack";
 import { Button, ButtonText } from "../components/ui/button";
 import { sendKhataPush } from "../network/push";
@@ -23,11 +21,11 @@ import {
   KeyboardAwareScrollView,
   KeyboardToolbar,
 } from "react-native-keyboard-controller";
-import { supabase } from "../network/supabase";
-import type { User as TUser } from "@supabase/supabase-js";
+import { ensureSession } from "../network/supabase";
 import { Text } from "../components/ui/text";
 
 import { SHEET_CLOSE_ANIMATION, SHEET_OPEN_ANIMATION } from "./animation";
+import { formatCurrency } from "../utils";
 
 const AddKhataSheet = (props: SheetProps<"add-khata-sheet">) => {
   const { colors } = useTheme();
@@ -36,15 +34,7 @@ const AddKhataSheet = (props: SheetProps<"add-khata-sheet">) => {
   const editingItem = props.payload?.item;
   const isEditMode = !!editingItem;
 
-  const [user, setUser] = useState<TUser | null>(null);
-
   const [isCustInputFocused, setIsCustInputFocused] = useState(false);
-
-  useEffect(() => {
-    supabase.auth.getUser().then(({ data }) => {
-      setUser(data.user ?? null);
-    });
-  }, []);
 
   const [isSaving, setIsSaving] = useState(false);
   const [userInput, setUserInput] = useState({
@@ -79,38 +69,32 @@ const AddKhataSheet = (props: SheetProps<"add-khata-sheet">) => {
 
     setIsSaving(true);
     try {
-      if (isEditMode && editingItem) {
-        if (!user?.id) {
-          Alert.alert(
-            "Authentication Error!",
-            "Session expired, Please login again!",
-          );
-          return;
-        }
+      const session = await ensureSession();
+      const userId = session?.user?.id;
+      if (!userId) {
+        Alert.alert(
+          "Authentication Error!",
+          "Session expired, Please login again!",
+        );
+        return;
+      }
 
+      if (isEditMode && editingItem) {
         const result = await updateKhata({
           id: editingItem.id,
           cust_name: cust_name.trim(),
           description: description.trim(),
-          updated_by: user.id,
+          updated_by: userId,
         });
         if (result) {
           resetForm();
           SheetManager.hide("add-khata-sheet");
         }
       } else {
-        if (!user?.id) {
-          Alert.alert(
-            "Authentication Error!",
-            "Session expired, Please login again!",
-          );
-          return;
-        }
-
         const result = await createKhata({
           cust_name: cust_name.trim(),
           description: description.trim(),
-          created_by: user.id,
+          created_by: userId,
         });
         if (result) {
           sendKhataPush({
@@ -176,15 +160,26 @@ const AddKhataSheet = (props: SheetProps<"add-khata-sheet">) => {
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
-        <Heading
-          size="lg"
-          className="text-typography-950"
-          style={{ color: colors.text }}
-        >
-          {isEditMode ? "Update Khata Entry" : "New Khata Entry"}
-        </Heading>
+        <HStack className="justify-between items-center">
+          <Heading
+            size="xl"
+            className="mt-2 text-typography-950"
+            style={{ color: colors.text }}
+          >
+            {isEditMode ? "Update Khata Entry" : "New Khata Entry"}
+          </Heading>
+          {+totalAmount > 0 && (
+            <Heading
+              size="2xl"
+              className="mt-2 text-typography-950"
+              style={{ color: colors.primary }}
+            >
+              {formatCurrency(+totalAmount, true)}
+            </Heading>
+          )}
+        </HStack>
 
-        <VStack className="gap-5 mt-5">
+        <VStack className="gap-2 mt-5">
           {/* Customer Name */}
           {/* <View> */}
           <CustomInput
@@ -256,13 +251,13 @@ const AddKhataSheet = (props: SheetProps<"add-khata-sheet">) => {
           {/* </View> */}
 
           {/* Total Amount */}
-          <CustomInput
+          {/* <CustomInput
             label="Total Amount"
             placeholder="0"
             value={totalAmount}
             editable={false}
             leftIcon={<Banknote color={colors.text} />}
-          />
+          /> */}
 
           {/* Description */}
           <CustomInput
@@ -273,7 +268,9 @@ const AddKhataSheet = (props: SheetProps<"add-khata-sheet">) => {
             textAlignVertical="top"
             style={{ minHeight: 100, ...CALC_FONT }}
             containerStyle={{ alignItems: "flex-start" }}
-            placeholder={"Items, notes, or details...\nuse * to calculate, e.g. soap *2x50"}
+            placeholder={
+              "Items, notes, or details...\nuse * to calculate, e.g. soap *2x50"
+            }
             value={userInput.description}
             overlay={<CalcGhostText lines={breakdown.lines} />}
             leftIcon={
@@ -319,17 +316,18 @@ const AddKhataSheet = (props: SheetProps<"add-khata-sheet">) => {
       </KeyboardAwareScrollView>
       {isCustInputFocused && (
         <KeyboardToolbar>
-          <KeyboardToolbar.Content style={{
-            borderRadius: 100
-          }}>
+          <KeyboardToolbar.Content
+            style={{
+              borderRadius: 100,
+            }}
+          >
             <ScrollView
               horizontal
               keyboardShouldPersistTaps="handled"
-              style={{                borderRadius: 100,
-}}
+              style={{ borderRadius: 100 }}
               contentContainerStyle={{
                 gap: 5,
-                backgroundColor: colors.background,
+                backgroundColor: colors.card,
               }}
             >
               {uniqueCustNames
