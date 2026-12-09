@@ -19,6 +19,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { Text } from "./ui/text";
+import { FONT } from "@src/theme";
 
 /**
  * Vertical padding applied to the inner TextInput. An overlay that has to line
@@ -29,6 +30,17 @@ export const INPUT_VERTICAL_PADDING = Platform.select({
   ios: 8,
   default: 5,
 });
+
+/**
+ * Horizontal padding on the inner TextInput, and on any overlay behind it.
+ *
+ * It must be stated explicitly and be identical on both layers. A native text
+ * view (UITextView / EditText) applies its own horizontal inset that RN does
+ * not zero out unless you set one, while a plain <Text> gets none — so the
+ * two layers wrapped at different widths and the calc results drifted into
+ * the middle of typed lines. That reads as the text being drawn twice.
+ */
+export const INPUT_HORIZONTAL_PADDING = 0;
 
 type CustomTextInputProps = {
   label?: string;
@@ -50,6 +62,8 @@ const CustomInput = forwardRef<TextInput, CustomTextInputProps>(
       leftIcon,
       rightIcon,
       overlay,
+      onFocus,
+      onBlur,
       ...rest
     },
     ref,
@@ -125,15 +139,23 @@ const CustomInput = forwardRef<TextInput, CustomTextInputProps>(
             )}
             <TextInput
               ref={inputRef}
-              onFocus={() => setIsFocused(true)}
-              onBlur={() => setIsFocused(false)}
+              onFocus={(e) => {
+                setIsFocused(true);
+                onFocus?.(e);
+              }}
+              onBlur={(e) => {
+                setIsFocused(false);
+                onBlur?.(e);
+              }}
               placeholderTextColor={"grey"}
               selectionColor={colors.primary}
               style={[
                 {
                   color: colors.text,
+                  fontFamily: FONT.regular,
                   outline: "none",
                   paddingVertical: INPUT_VERTICAL_PADDING,
+                  paddingHorizontal: INPUT_HORIZONTAL_PADDING,
                   backgroundColor: "transparent",
                 },
                 style,
