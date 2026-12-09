@@ -1,6 +1,7 @@
 import { useTheme } from "@react-navigation/native";
 import { Stack } from "expo-router";
 import { ActivityIndicator, Platform, View } from "react-native";
+import { FONT } from "@src/theme";
 
 export const StackNavigator = ({
   isDark,
@@ -30,6 +31,9 @@ export const StackNavigator = ({
             }
           : {}),
         headerBackTitle: "Back",
+        headerTitleStyle: {
+          fontFamily: FONT.semibold,
+        },
       }}
     >
       <Stack.Screen
