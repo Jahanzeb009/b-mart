@@ -1,4 +1,11 @@
-import { Platform, Pressable, StyleSheet, View } from "react-native";
+import {
+  NativeSyntheticEvent,
+  Platform,
+  Pressable,
+  StyleSheet,
+  TextLayoutEventData,
+  View,
+} from "react-native";
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -9,7 +16,6 @@ import { VStack } from "../ui/vstack";
 import {
   CheckCircle2,
   ChevronDown,
-  ChevronUp,
   Circle,
   CircleCheckBig,
   Undo2,
@@ -17,11 +23,12 @@ import {
 import { Text } from "../ui/text";
 import { formatCurrency } from "@utils";
 import { KhataItemTypes } from "@types";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useTheme } from "@react-navigation/native";
 import { calculateTotal } from "@helper";
-import { impactAsync, ImpactFeedbackStyle } from "expo-haptics";
-import { Box } from "../ui/box";
+import { LinearGradient } from "expo-linear-gradient";
+
+const COLLAPSED_LINES = 2;
 
 const KhataRenderItem = ({
   item,
@@ -52,45 +59,36 @@ const KhataRenderItem = ({
   onTogglePending: (targetValue: boolean) => void;
   onCancelPending: () => void;
 }) => {
-  const [showMoreText, setShowMoreText] = useState(false);
-
-  const [collapsedHeight, setCollapsedHeight] = useState(0);
-  const [expandedHeight, setExpandedHeight] = useState(0);
+  const [expanded, setExpanded] = useState(false);
+  const [lineCount, setLineCount] = useState(0);
 
   const is_completed = item.is_completed;
 
-  const isPressed = useSharedValue(false);
-
-  const animatedHeight = useSharedValue(0);
-  const { colors } = useTheme();
+  const pressed = useSharedValue(0);
+  const { colors, dark } = useTheme();
+  const rowBg = isSelected ? colors.primary + "15" : colors.card;
+  const canExpand = lineCount > COLLAPSED_LINES && Platform.OS !== "web";
 
   const updated_at = new Date(item.updated_at).toLocaleTimeString("en-US", {
     timeStyle: "short",
   });
   const totalAmount = +calculateTotal(item.description)!;
 
-  // Animate height when toggle changes
   useEffect(() => {
-    if (collapsedHeight === 0 || expandedHeight === 0) return;
-    animatedHeight.value = withTiming(
-      showMoreText ? expandedHeight : collapsedHeight,
-      { duration: 300 },
-    );
-  }, [showMoreText, collapsedHeight, expandedHeight]);
+    setExpanded(false);
+    setLineCount(0);
+  }, [item.id]);
 
-  const animatedStyle = useAnimatedStyle(() => ({
-    flex: 1,
-    height: animatedHeight.value, // added 15 to show last line
-    overflow: "hidden",
-  }));
+  const onTextLayout = useCallback(
+    (e: NativeSyntheticEvent<TextLayoutEventData>) => {
+      const lines = e.nativeEvent.lines.length;
+      setLineCount((prev) => (prev === lines ? prev : lines));
+    },
+    [],
+  );
 
-  const animatedPressableStyle = useAnimatedStyle(() => ({
-    overflow: "hidden",
-    transform: [
-      {
-        scale: withTiming(isPressed.value ? 0.99 : 1, { duration: 150 }),
-      },
-    ],
+  const pressStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: 1 - pressed.value * 0.01 }],
   }));
 
   const completedStyle = {
@@ -102,18 +100,17 @@ const KhataRenderItem = ({
   const chevronAniStyle = useAnimatedStyle(() => ({
     transform: [
       {
-        rotate: withTiming(showMoreText ? "180deg" : "0deg", { duration: 300 }),
+        rotate: withTiming(expanded ? "180deg" : "0deg", { duration: 220 }),
       },
     ],
   }));
 
   return (
-    <Animated.View style={animatedPressableStyle}>
+    <Animated.View style={pressStyle}>
       <Pressable
         style={{
-          flex: 1,
           marginTop: index !== 0 ? 3 : 0,
-          backgroundColor: isSelected ? colors.primary + "15" : colors.card,
+          backgroundColor: rowBg,
           borderTopLeftRadius: 5,
           borderTopRightRadius: 5,
           borderBottomLeftRadius: index === totalCount - 1 ? 20 : 5,
@@ -127,8 +124,12 @@ const KhataRenderItem = ({
             onPress();
           }
         }}
-        onPressIn={() => (isPressed.value = true)}
-        onPressOut={() => (isPressed.value = false)}
+        onPressIn={() => {
+          pressed.value = withTiming(1, { duration: 120 });
+        }}
+        onPressOut={() => {
+          pressed.value = withTiming(0, { duration: 120 });
+        }}
         delayLongPress={500}
         onLongPress={() => {
           if (!editMode) {
@@ -136,7 +137,7 @@ const KhataRenderItem = ({
           }
         }}
       >
-        <HStack className="flex-1 p-3 justify-between items-start">
+        <HStack className="p-3 justify-between items-start">
           {editMode && (
             <View style={{ justifyContent: "center", marginRight: 10 }}>
               {isSelected ? (
@@ -161,74 +162,28 @@ const KhataRenderItem = ({
             </Text>
 
             {!!item.description && (
-              <Animated.View style={animatedStyle}>
-                {/* Measure collapsed height */}
-                {Platform.OS !== "web" && (
-                  <View
-                    style={{
-                      position: "absolute",
-                      width: "100%",
-                      opacity: 0,
-                    }}
-                    onLayout={(e) => {
-                      const h = e.nativeEvent.layout.height;
-                      if (h > 0) setCollapsedHeight(h);
-                    }}
-                  >
-                    <Text
-                      selectable={false}
-                      size="md"
-                      style={{
-                        color: colors.text + "99",
-                      }}
-                      numberOfLines={2}
-                    >
-                      {item.description}
-                    </Text>
-                  </View>
-                )}
-
-                {/* Measure expanded height (all lines) */}
-                {Platform.OS !== "web" && (
-                  <View
-                    style={{
-                      position: "absolute",
-                      width: "100%",
-                      opacity: 0,
-                    }}
-                    onLayout={(e) => {
-                      const h = e.nativeEvent.layout.height;
-                      if (h > 0)
-                        setExpandedHeight(h + (Platform.OS === "web" ? 20 : 0));
-                    }}
-                  >
-                    <Text
-                      selectable={false}
-                      size="md"
-                      style={{
-                        color: colors.text + "99",
-                      }}
-                    >
-                      {item.description}
-                    </Text>
-                  </View>
-                )}
-
-                {/* Visible text — no numberOfLines, height controls clipping */}
+              <View>
                 <Text
                   selectable={false}
                   size="md"
-                  style={StyleSheet.flatten([
-                    {
-                      color: colors.text + "99",
-                    },
-                    // @ts-ignore
-                    Platform.OS === "web" && { whiteSpace: "nowrap" },
-                  ])}
+                  onTextLayout={onTextLayout}
+                  style={{
+                    position: "absolute",
+                    opacity: 0,
+                    width: "100%",
+                  }}
                 >
                   {item.description}
                 </Text>
-              </Animated.View>
+                <Text
+                  selectable={false}
+                  size="md"
+                  numberOfLines={expanded ? undefined : COLLAPSED_LINES}
+                  style={{ color: colors.text + "99" }}
+                >
+                  {item.description}
+                </Text>
+              </View>
             )}
 
             <HStack className="justify-between">
@@ -252,18 +207,16 @@ const KhataRenderItem = ({
           </VStack>
           <VStack className="items-end gap-2">
             <View
-              style={StyleSheet.flatten([
+              style={[
                 styles.amountBadge,
-                {
-                  backgroundColor: totalAmount >= 0 ? "#10b98120" : "#ef444420",
-                },
-              ])}
+                { backgroundColor: colors.primary + "20" },
+              ]}
             >
               <Text
                 selectable={false}
                 size="md"
                 bold
-                style={{ color: totalAmount >= 0 ? "#10b981" : "#ef4444" }}
+                style={{ color: colors.primary }}
               >
                 {formatCurrency(totalAmount)}
               </Text>
@@ -295,29 +248,42 @@ const KhataRenderItem = ({
           </VStack>
         </HStack>
 
-        {expandedHeight > collapsedHeight + 10 && Platform.OS !== "web" && (
+        {canExpand && (
           <Pressable
             onPress={() => {
               if (editMode) {
                 onSelect();
               } else {
-                setShowMoreText((pre) => !pre);
+                setExpanded((pre) => !pre);
               }
             }}
             hitSlop={{ top: 6, bottom: 6, left: 20, right: 20 }}
           >
-            <Box
-              style={{
-                backgroundColor: colors.border + "50",
-                paddingVertical: 5,
-                justifyContent: "center",
-                alignItems: "center",
-              }}
+            <LinearGradient
+              colors={
+                dark
+                  ? [
+                      "rgba(0,0,0,0)",
+                      "rgba(0,0,0,0.18)",
+                      "rgba(0,0,0,0.38)",
+                      "rgba(0,0,0,0.55)",
+                    ]
+                  : [
+                      "rgba(0,0,0,0)",
+                      "rgba(0,0,0,0.04)",
+                      "rgba(0,0,0,0.08)",
+                      "rgba(0,0,0,0.12)",
+                    ]
+              }
+              locations={[0, 0.35, 0.7, 1]}
+              start={{ x: 0.5, y: 0 }}
+              end={{ x: 0.5, y: 1 }}
+              style={styles.expandBar}
             >
               <Animated.View style={chevronAniStyle}>
-                <ChevronDown size={24} color={colors.primary + "99"} />
+                <ChevronDown size={24} color={colors.text + "99"} />
               </Animated.View>
-            </Box>
+            </LinearGradient>
           </Pressable>
         )}
       </Pressable>
@@ -388,5 +354,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 10,
+  },
+  expandBar: {
+    paddingVertical: 8,
+    justifyContent: "center",
+    alignItems: "center",
   },
 });

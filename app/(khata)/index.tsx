@@ -25,15 +25,20 @@ import { KhataRenderItem } from "@components/Khata";
 import { KhataItemTypes } from "@types";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SheetManager } from "react-native-actions-sheet";
-import Svg, { Path } from "react-native-svg";
-
-const PENDING_TOGGLE_DELAY_MS = 15*1000; // 15 Sec
+import { parseKhata } from "@helper";
+import { formatCurrency } from "@utils";
+import { useKhataUndoDelay } from "@src/hooks/useKhataUndoDelay";
 
 type PendingToggle = { targetValue: boolean; startedAt: number };
 
 const KhataList = () => {
   const { colors } = useTheme();
   const inset = useSafeAreaInsets();
+  const { delayMs } = useKhataUndoDelay();
+  const delayMsRef = useRef(delayMs);
+  useEffect(() => {
+    delayMsRef.current = delayMs;
+  }, [delayMs]);
 
   const [custNames, setCustNames] = useState<Set<string>>(new Set());
   // console.log(custNames);
@@ -106,7 +111,7 @@ const KhataList = () => {
       if (existing) clearTimeout(existing);
       const timeoutId = setTimeout(
         () => commitToggle(id, targetValue),
-        PENDING_TOGGLE_DELAY_MS,
+        delayMsRef.current,
       );
       pendingTimeoutsRef.current.set(id, timeoutId);
       setPendingToggles((prev) => {
@@ -148,7 +153,6 @@ const KhataList = () => {
 
   const [editMode, setEditMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
-  const [sectionHeaderHeight, setSectionHeaderHeight] = useState(0);
 
   const khataList = useMemo(() => {
     const khataSectionArr = khataData.reduce(
@@ -171,17 +175,23 @@ const KhataList = () => {
       }>,
     );
 
-    const sorted = khataSectionArr.map((k) => ({
-      ...k,
-      data: k.data.sort((a, b) => {
+    const sorted = khataSectionArr.map((k) => {
+      const data = k.data.sort((a, b) => {
         if (a.is_completed !== b.is_completed) return a.is_completed ? 1 : -1;
 
         const _a = new Date(a.created_at);
         const _b = new Date(b.created_at);
 
         return _b.getTime() - _a.getTime();
-      }),
-    }));
+      });
+
+      const total = data.reduce(
+        (sum, item) => sum + parseKhata(item.description ?? "").total,
+        0,
+      );
+
+      return { ...k, data, total };
+    });
 
     sorted.sort((a, b) => {
       const _a = new Date(a.title);
@@ -346,65 +356,42 @@ const KhataList = () => {
               tintColor={colors.text}
             />
           }
-          renderSectionHeader={({ section }) => {
-            return (
-              <>
-                <View
-                  onLayout={(e) =>
-                    setSectionHeaderHeight(e.nativeEvent.layout.height)
-                  }
-                  style={{
-                    backgroundColor: colors.background,
-                    paddingVertical: 10,
-                  }}
-                >
-                  <Text
-                    style={{
-                      color: colors.text,
-                      opacity: 0.8,
-                      fontWeight: "bold",
-                    }}
-                  >
-                    {section.title}
-                  </Text>
-                </View>
-
-                {sectionHeaderHeight > 0 && (
-                  <>
-                    <Svg
-                      width={20}
-                      height={20}
-                      style={{
-                        position: "absolute",
-                        left: 0,
-                        top: sectionHeaderHeight,
-                      }}
-                    >
-                      <Path
-                        d="M0 0 L20 0 Q0 0 0 20 Z"
-                        fill={colors.background}
-                      />
-                    </Svg>
-                    <Svg
-                      width={20}
-                      height={20}
-                      style={{
-                        position: "absolute",
-                        right: 0,
-                        top: sectionHeaderHeight,
-                      }}
-                    >
-                      <Path
-                        d="M20 0 L0 0 Q20 0 20 20 Z"
-                        fill={colors.background}
-                      />
-                    </Svg>
-                  </>
-                )}
-              </>
-            );
-          }}
+          renderSectionHeader={({ section }) => (
+            <View
+              style={{
+                backgroundColor: colors.background,
+                paddingVertical: 10,
+                flexDirection: "row",
+                justifyContent: "space-between",
+                alignItems: "center",
+                gap: 12,
+              }}
+            >
+              <Text
+                style={{
+                  color: colors.text,
+                  opacity: 0.8,
+                  fontWeight: "bold",
+                  flexShrink: 1,
+                }}
+              >
+                {section.title}
+              </Text>
+              <Text
+                selectable
+                style={{
+                  color: colors.text,
+                  fontWeight: "bold",
+                  fontVariant: ["tabular-nums"],
+                }}
+              >
+                {formatCurrency(section.total)}
+              </Text>
+            </View>
+          )}
           stickySectionHeadersEnabled
+          removeClippedSubviews={false}
+          extraData={{ editMode, selectedIds, pendingToggles, delayMs }}
           renderItem={({ item, index, section }) => {
             const pending = pendingToggles.get(item.id);
             return (
@@ -424,7 +411,7 @@ const KhataList = () => {
                 }}
                 pendingTarget={pending?.targetValue}
                 pendingStartedAt={pending?.startedAt}
-                pendingDelayMs={PENDING_TOGGLE_DELAY_MS}
+                pendingDelayMs={delayMs}
                 onTogglePending={(target) =>
                   handleTogglePending(item.id, target)
                 }
