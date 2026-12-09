@@ -1,0 +1,963 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>B Mart — UI preview</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --primary: #3871e0;
+      --danger: #ef4444;
+      --profit: #22c55e;
+      --radius: 10px;
+      --phone-w: 390px;
+      --phone-h: 844px;
+    }
+    html[data-theme="dark"] {
+      --bg: #161B22;
+      --card: #222A35;
+      --text: #F2F4F8;
+      --muted: rgba(242, 244, 248, 0.55);
+      --muted-2: rgba(242, 244, 248, 0.38);
+      --border: #334155;
+      --header: #161B22;
+      --status: #000;
+      --chip: #334155;
+      --sheet-scrim: rgba(0, 0, 0, 0.55);
+      --amount-bg: rgba(56, 113, 224, 0.2);
+      --page: #0c1016;
+    }
+    html[data-theme="light"] {
+      --bg: #F3F5F8;
+      --card: #FFFFFF;
+      --text: #10233F;
+      --muted: rgba(16, 35, 63, 0.55);
+      --muted-2: rgba(16, 35, 63, 0.38);
+      --border: #E2E6EE;
+      --header: #F3F5F8;
+      --status: #F3F5F8;
+      --chip: #E2E6EE;
+      --sheet-scrim: rgba(16, 35, 63, 0.35);
+      --amount-bg: rgba(56, 113, 224, 0.12);
+      --page: #d9e0ea;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { margin: 0; min-height: 100%; }
+    body {
+      font-family: "Plus Jakarta Sans", system-ui, sans-serif;
+      background: var(--page);
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+      padding: 20px 16px 32px;
+    }
+
+    .stage-bar {
+      width: min(920px, 100%);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .stage-bar h1 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 700;
+    }
+    .stage-bar p {
+      margin: 4px 0 0;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .theme-toggle {
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      border-radius: 999px;
+      padding: 8px 14px;
+      font: inherit;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .phone {
+      width: var(--phone-w);
+      height: var(--phone-h);
+      background: var(--bg);
+      border-radius: 44px;
+      box-shadow: 0 30px 80px rgba(0,0,0,.45);
+      border: 10px solid #111;
+      overflow: hidden;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+    }
+    .notch {
+      position: absolute;
+      top: 8px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 126px;
+      height: 28px;
+      background: #000;
+      border-radius: 18px;
+      z-index: 40;
+      pointer-events: none;
+    }
+    .chrome {
+      flex-shrink: 0;
+      background: var(--header);
+      z-index: 6;
+    }
+    .chrome.hidden { display: none; }
+    .status {
+      height: 54px;
+      padding: 22px 22px 0;
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+    }
+    .nav {
+      position: relative;
+      height: 48px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 10px 0 8px;
+    }
+    .nav-title {
+      position: absolute;
+      left: 56px;
+      right: 56px;
+      top: 0;
+      bottom: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 600;
+      font-size: 17px;
+      pointer-events: none;
+    }
+    .icon-btn {
+      width: 36px; height: 36px;
+      border: 0; background: transparent;
+      color: var(--text);
+      border-radius: 999px;
+      display: grid; place-items: center;
+      cursor: pointer;
+    }
+    .icon-btn:hover { background: color-mix(in srgb, var(--text) 8%, transparent); }
+    .nav-right, .nav-left { display: flex; gap: 2px; z-index: 1; min-width: 36px; }
+
+    .screen { display: none; flex: 1; flex-direction: column; min-height: 0; overflow: hidden; background: var(--bg); }
+    .screen.active { display: flex; }
+    .scroll { flex: 1; overflow: auto; min-height: 0; }
+    .scroll::-webkit-scrollbar { width: 0; }
+
+    .login-body {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      padding: 24px;
+      gap: 14px;
+    }
+    .brand { text-align: center; margin-bottom: 12px; }
+    .brand h2 { margin: 0; font-size: 28px; font-weight: 800; }
+    .brand p { margin: 6px 0 0; color: var(--muted); font-size: 14px; }
+
+    .field {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 6px 12px 8px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      transition: border-color .18s ease;
+    }
+    .field.multiline { align-items: flex-start; }
+    .field:focus-within { border-color: var(--primary); }
+    .field .label {
+      font-size: 11px;
+      font-weight: 700;
+      color: color-mix(in srgb, var(--text) 56%, transparent);
+    }
+    .field:focus-within .label { color: var(--primary); }
+    .field input, .field textarea {
+      width: 100%;
+      border: 0;
+      outline: none;
+      background: transparent;
+      color: var(--text);
+      font: inherit;
+      font-size: 15px;
+      padding: 4px 0 2px;
+      resize: none;
+    }
+    .field input::placeholder, .field textarea::placeholder { color: grey; }
+    .field-col { flex: 1; min-width: 0; }
+    .ghost {
+      position: relative;
+    }
+    .ghost-overlay {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      white-space: pre-wrap;
+      font-size: 15px;
+      line-height: 22px;
+      color: transparent;
+    }
+    .ghost-overlay .eq { color: var(--profit); }
+    .ghost textarea { position: relative; background: transparent; line-height: 22px; min-height: 108px; }
+
+    .btn {
+      border: 0;
+      border-radius: 10px;
+      padding: 13px 16px;
+      font: inherit;
+      font-weight: 700;
+      letter-spacing: .04em;
+      cursor: pointer;
+    }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:disabled { opacity: .45; cursor: default; }
+    .btn-outline {
+      background: transparent;
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .btn-danger { background: var(--danger); color: #fff; width: 100%; }
+
+    .chips {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding: 10px 15px 6px;
+      background: var(--card);
+    }
+    .chips::-webkit-scrollbar { height: 0; }
+    .chip {
+      flex-shrink: 0;
+      border: 0;
+      border-radius: 999px;
+      padding: 8px 16px;
+      font: inherit;
+      font-size: 13px;
+      font-weight: 500;
+      background: var(--chip);
+      color: var(--text);
+      cursor: pointer;
+      text-transform: capitalize;
+    }
+    .chip.on { background: var(--primary); color: #fff; }
+
+    .stats {
+      background: var(--card);
+      padding: 6px 16px 10px;
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .stats .profit { color: var(--profit); font-weight: 600; }
+
+    .search-wrap { padding: 0 15px 10px; background: var(--card); display: none; }
+    .search-wrap.show { display: block; }
+
+    .product-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin: 6px 10px 0;
+      padding: 8px 12px 8px 8px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      cursor: pointer;
+    }
+    .thumb {
+      width: 56px; height: 56px;
+      border-radius: 10px;
+      object-fit: cover;
+      background: #cfd4dc;
+      flex-shrink: 0;
+    }
+    .thumb.ph {
+      display: grid; place-items: center;
+      font-weight: 800; color: #fff;
+      font-size: 18px;
+    }
+    .p-name { font-weight: 700; text-align: center; margin-bottom: 4px; font-size: 15px; }
+    .p-prices {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .p-prices b { color: var(--text); font-size: 13px; }
+    .p-prices .left, .p-prices .right { display: flex; gap: 8px; align-items: center; }
+    .p-prices .right { justify-content: flex-end; }
+    .vbar { width: 1px; height: 16px; background: var(--border); }
+
+    .fab {
+      position: absolute;
+      right: 18px; bottom: 28px;
+      width: 56px; height: 56px;
+      border-radius: 999px;
+      background: var(--primary);
+      color: #fff;
+      border: 0;
+      font-size: 28px;
+      cursor: pointer;
+      box-shadow: 0 8px 20px rgba(56,113,224,.45);
+      z-index: 8;
+    }
+
+    .details { padding: 12px 18px 28px; text-align: center; }
+    .hero {
+      width: 100%;
+      aspect-ratio: 1.15;
+      object-fit: cover;
+      border-radius: 16px;
+      background: var(--card);
+    }
+    .details h3 { margin: 14px 0 6px; font-size: 20px; }
+    .details .date { color: var(--muted); font-size: 13px; margin-bottom: 12px; }
+    .cat-pill {
+      display: inline-block;
+      background: var(--chip);
+      border-radius: 999px;
+      padding: 4px 12px;
+      font-size: 12px;
+      margin-bottom: 18px;
+    }
+    .price-split {
+      display: grid;
+      grid-template-columns: 1fr 1px 1fr;
+      margin: 8px 0 18px;
+    }
+    .price-split .col small { color: var(--muted); font-size: 12px; }
+    .price-split .col b { display: block; font-size: 18px; margin-top: 4px; }
+    .price-split .div { background: var(--border); }
+    .extra small { color: var(--muted); }
+    .extra b { display: block; margin: 6px 0 18px; font-size: 16px; }
+
+    .form { padding: 16px 16px 32px; display: flex; flex-direction: column; gap: 12px; }
+    .form-img {
+      width: 160px; height: 160px;
+      border-radius: 12px;
+      align-self: center;
+      background: var(--card);
+      display: grid;
+      place-items: center;
+      color: #fff;
+      font-size: 48px;
+      font-weight: 800;
+    }
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+    .sync { padding: 4px 15px 6px; font-size: 12px; color: var(--muted); }
+
+    .date-head {
+      position: sticky; top: 0;
+      background: var(--bg);
+      padding: 10px 15px;
+      display: flex;
+      justify-content: space-between;
+      font-weight: 700;
+      font-size: 14px;
+      z-index: 2;
+    }
+    .date-head .day { opacity: .8; }
+
+    .khata-card {
+      margin: 0 12px 3px;
+      background: var(--card);
+      padding: 12px;
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      cursor: pointer;
+    }
+    .khata-card.first { border-radius: 5px 5px 5px 5px; }
+    .khata-card.last { border-radius: 5px 5px 20px 20px; margin-bottom: 10px; }
+    .khata-card.done .cname { text-decoration: line-through double red; }
+    .cname { font-weight: 700; font-size: 16px; }
+    .cdesc { color: var(--muted); font-size: 14px; margin-top: 4px; white-space: pre-wrap; }
+    .cmeta { display: flex; justify-content: space-between; margin-top: 6px; font-size: 11px; color: var(--muted); font-style: italic; }
+    .amount {
+      background: var(--amount-bg);
+      color: var(--primary);
+      font-weight: 700;
+      padding: 4px 8px;
+      border-radius: 8px;
+      font-size: 14px;
+      white-space: nowrap;
+    }
+    .check { color: grey; margin-top: 6px; }
+
+    .sheet-scrim {
+      position: absolute;
+      inset: 0;
+      background: var(--sheet-scrim);
+      display: none;
+      z-index: 20;
+    }
+    .sheet-scrim.show { display: block; }
+    .sheet {
+      position: absolute;
+      left: 0; right: 0; bottom: 0;
+      background: var(--bg);
+      border-radius: 30px 30px 0 0;
+      padding: 12px 15px 28px;
+      z-index: 21;
+      transform: translateY(100%);
+      visibility: hidden;
+      pointer-events: none;
+      transition: transform .28s ease, visibility .28s;
+    }
+    .sheet.open {
+      transform: translateY(0);
+      visibility: visible;
+      pointer-events: auto;
+    }
+    .handle {
+      width: 42px; height: 5px;
+      background: var(--border);
+      border-radius: 99px;
+      margin: 4px auto 10px;
+    }
+    .sheet-head { display: flex; justify-content: space-between; align-items: center; }
+    .sheet-head h3 { margin: 0; font-size: 20px; }
+    .sheet-total { color: var(--primary); font-size: 26px; font-weight: 800; }
+    .sheet-fields { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; }
+    .sheet-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
+
+    .profile { padding: 24px; }
+    .profile-card, .setting-card {
+      background: var(--card);
+      border-radius: 16px;
+      padding: 16px;
+      margin-bottom: 20px;
+    }
+    .profile-card { text-align: center; padding: 32px 16px; }
+    .avatar { color: var(--primary); }
+    .profile-card h3 { margin: 10px 0 4px; font-size: 22px; }
+    .ver { color: var(--muted); font-size: 13px; }
+    .setting-top { display: flex; justify-content: space-between; align-items: center; }
+    .setting-top span { display: flex; align-items: center; gap: 8px; font-weight: 700; }
+    .sec { color: var(--primary); font-weight: 700; }
+    .hint { color: var(--muted); font-size: 12px; margin: 8px 0 12px; }
+    input[type="range"] { width: 100%; accent-color: var(--primary); }
+    .range-ends { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted-2); margin-top: 4px; }
+
+    .home-icon svg, .icon-btn svg, .check svg { display: block; }
+
+    @media (max-width: 480px) {
+      body { padding: 0; }
+      .stage-bar { display: none; }
+      .phone {
+        width: 100vw;
+        height: 100dvh;
+        border: 0;
+        border-radius: 0;
+        box-shadow: none;
+      }
+      .notch { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="stage-bar">
+    <div>
+      <h1>B Mart UI preview</h1>
+      <p>Static click-through of Wave 1 screens. No live data.</p>
+    </div>
+    <button class="theme-toggle" id="themeBtn" type="button">Light mode</button>
+  </div>
+
+  <div class="phone" id="phone">
+    <div class="notch"></div>
+    <div class="chrome" id="chrome">
+      <div class="status">
+        <span id="clock">7:21</span>
+        <span>LTE ■■■</span>
+      </div>
+      <div class="nav" id="nav"></div>
+    </div>
+
+    <!-- LOGIN -->
+    <section class="screen" id="view-login">
+      <div class="login-body">
+        <div class="brand">
+          <h2>B Mart</h2>
+          <p>Sign in to continue</p>
+        </div>
+        <label class="field">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21a8 8 0 0 0-16 0"/><circle cx="12" cy="8" r="4"/></svg>
+          <span class="field-col">
+            <span class="label">Username</span>
+            <input id="loginUser" placeholder="username" autocomplete="username" />
+          </span>
+        </label>
+        <label class="field">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          <span class="field-col">
+            <span class="label">Password</span>
+            <input id="loginPass" type="password" placeholder="password" />
+          </span>
+        </label>
+        <button class="btn btn-primary" type="button" onclick="go('home')">Login</button>
+      </div>
+    </section>
+
+    <!-- HOME -->
+    <section class="screen" id="view-home">
+      <div class="chips" id="chips"></div>
+      <div class="search-wrap" id="searchWrap">
+        <label class="field">
+          <span class="field-col">
+            <input id="searchInput" placeholder="Search Product" />
+          </span>
+        </label>
+      </div>
+      <div class="stats">
+        <span id="productCount">11 products in Ghee/Oil</span>
+        <span class="profit" id="marginTotal">Total margin: PKR 181</span>
+      </div>
+      <div class="stats" style="padding-top:0">
+        <span>Last updated: 12/9/2026, 7:21:04 PM</span>
+      </div>
+      <div class="scroll" id="productList"></div>
+      <button class="fab" type="button" onclick="openAdd()">+</button>
+    </section>
+
+    <!-- DETAILS -->
+    <section class="screen" id="view-details">
+      <div class="scroll">
+        <div class="details" id="detailsBody"></div>
+      </div>
+    </section>
+
+    <!-- ADD / EDIT PRODUCT -->
+    <section class="screen" id="view-edit">
+      <div class="scroll">
+        <form class="form" onsubmit="event.preventDefault(); go(editMode==='add'?'home':'details')">
+          <div class="form-img" id="editImg"></div>
+          <label class="field">
+            <span class="field-col">
+              <span class="label">Product Name</span>
+              <input id="fName" />
+            </span>
+          </label>
+          <div class="row-2">
+            <label class="field">
+              <span class="field-col">
+                <span class="label">Invoice</span>
+                <input id="fInvoice" inputmode="decimal" />
+              </span>
+            </label>
+            <label class="field">
+              <span class="field-col">
+                <span class="label">MRP</span>
+                <input id="fMrp" inputmode="decimal" />
+              </span>
+            </label>
+          </div>
+          <label class="field">
+            <span class="field-col">
+              <span class="label">Category</span>
+              <input id="fCat" />
+            </span>
+          </label>
+          <label class="field">
+            <span class="field-col">
+              <span class="label">Extra Info</span>
+              <input id="fExtra" />
+            </span>
+          </label>
+          <button class="btn btn-primary" type="submit" id="editSubmit">UPDATE</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- KHATA -->
+    <section class="screen" id="view-khata">
+      <div class="sync">Last updated: 12/9/2026, 10:33:12 PM</div>
+      <div class="scroll" id="khataList"></div>
+    </section>
+
+    <!-- PROFILE -->
+    <section class="screen" id="view-profile">
+      <div class="scroll">
+        <div class="profile">
+          <div class="profile-card">
+            <div class="avatar">
+              <svg width="72" height="72" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M20 21a8 8 0 0 0-16 0"/><circle cx="12" cy="8" r="4"/></svg>
+            </div>
+            <h3>jahanzeb</h3>
+            <div class="ver">v1.2</div>
+          </div>
+          <div class="setting-card">
+            <div class="setting-top">
+              <span>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+                Khata undo delay
+              </span>
+              <span class="sec" id="delayLabel">15s</span>
+            </div>
+            <p class="hint">After you tap the tick, wait this long before the change is saved.</p>
+            <input type="range" id="delay" min="5" max="60" step="5" value="15" />
+            <div class="range-ends"><span>5s</span><span>60s</span></div>
+          </div>
+          <button class="btn btn-danger" type="button" onclick="go('login')">Sign out</button>
+        </div>
+      </div>
+    </section>
+
+    <div class="sheet-scrim" id="scrim" onclick="closeSheet()"></div>
+    <div class="sheet" id="khataSheet">
+      <div class="handle"></div>
+      <div class="sheet-head">
+        <h3 id="sheetTitle">New Khata Entry</h3>
+        <div class="sheet-total" id="sheetTotal"></div>
+      </div>
+      <div class="sheet-fields">
+        <label class="field">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21a8 8 0 0 0-16 0"/><circle cx="12" cy="8" r="4"/></svg>
+          <span class="field-col">
+            <span class="label">Customer Name</span>
+            <input id="custName" placeholder="Enter customer name" />
+          </span>
+        </label>
+        <label class="field multiline">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-top:14px"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M16 13H8"/><path d="M16 17H8"/><path d="M10 9H8"/></svg>
+          <span class="field-col ghost">
+            <span class="label">Description</span>
+            <div style="position:relative">
+              <div class="ghost-overlay" id="ghost"></div>
+              <textarea id="custDesc" placeholder="Items, notes, or details...
+use * to calculate, e.g. soap *2x50"></textarea>
+            </div>
+          </span>
+        </label>
+      </div>
+      <div class="sheet-actions">
+        <button class="btn btn-outline" type="button" onclick="closeSheet()">Cancel</button>
+        <button class="btn btn-primary" type="button" id="sheetSave" onclick="closeSheet()">Save Entry</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const CATEGORIES = ["all", "Surf/Saban", "Walli Ball", "Ghee/Oil", "Masalajat", "eggs"];
+    const PRODUCTS = [
+      { id: "1", name: "Kashmir ghee", cat: "Ghee/Oil", invoice: 527, mrp: 535, extra: "15 kg tin", color: "#3d8b37", letter: "K", updated: "9/26/2025, 10:10:42 PM" },
+      { id: "2", name: "Karachi ghee", cat: "Ghee/Oil", invoice: 428, mrp: 450, extra: "", color: "#c9a227", letter: "K", updated: "9/26/2025, 9:40:12 PM" },
+      { id: "3", name: "Kashmir gold", cat: "Ghee/Oil", invoice: 530, mrp: 550, extra: "", color: "#2e7d32", letter: "K", updated: "9/26/2025, 9:12:01 PM" },
+      { id: "4", name: "Phool", cat: "Ghee/Oil", invoice: 395, mrp: 410, extra: "", color: "#e8c547", letter: "P", updated: "9/25/2025, 6:02:11 PM" },
+      { id: "5", name: "Karachi 1/4", cat: "Ghee/Oil", invoice: 111, mrp: 120, extra: "", color: "#9aa3ad", letter: "B", updated: "9/25/2025, 5:44:00 PM" },
+      { id: "6", name: "Meezan oil/ghee", cat: "Ghee/Oil", invoice: 496, mrp: 520, extra: "", color: "#d4a017", letter: "M", updated: "9/24/2025, 8:21:40 PM" },
+      { id: "7", name: "Kashmir oil", cat: "Ghee/Oil", invoice: 524, mrp: 540, extra: "7850 15 kg", color: "#2f7d32", letter: "K", updated: "9/26/2025, 10:10:42 PM" },
+      { id: "8", name: "Karachi ghee 1/2", cat: "Ghee/Oil", invoice: 222, mrp: 230, extra: "", color: "#9aa3ad", letter: "B", updated: "9/22/2025, 4:10:00 PM" },
+      { id: "9", name: "Kashmir ghee 1/2", cat: "Ghee/Oil", invoice: 0, mrp: 280, extra: "", color: "#9aa3ad", letter: "B", updated: "9/22/2025, 4:08:00 PM" },
+      { id: "10", name: "Surf Excel 1kg", cat: "Surf/Saban", invoice: 310, mrp: 340, extra: "", color: "#1d4ed8", letter: "S", updated: "9/20/2025, 2:00:00 PM" },
+      { id: "11", name: "Andy/eggs", cat: "eggs", invoice: 277, mrp: 310, extra: "28/1egg,720tray dena hy", color: "#f3efe6", letter: "E", updated: "9/18/2025, 11:00:00 AM" },
+    ];
+    const KHATA = [
+      { date: "Tue Dec 09 2026", total: 290, items: [
+        { name: "Yasir", desc: "Sting 130\nSting 130\nSting 130\nWasool *-100", amount: 290, by: "jahanzeb", time: "10:33 PM", done: false },
+        { name: "Imran", desc: "Dalda *2x250", amount: 500, by: "jahanzeb", time: "9:12 PM", done: false },
+      ]},
+      { date: "Mon Dec 08 2026", total: 150, items: [
+        { name: "Asif", desc: "sugar 150", amount: 150, by: "ali", time: "6:40 PM", done: true },
+      ]},
+    ];
+
+    const ICONS = {
+      back: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>`,
+      user: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21a8 8 0 0 0-16 0"/><circle cx="12" cy="8" r="4"/></svg>`,
+      note: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 6h11M8 12h11M8 18h7"/><rect x="3" y="4" width="18" height="16" rx="2"/></svg>`,
+      brackets: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h3M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/></svg>`,
+      search: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>`,
+      plus: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>`,
+      pen: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/></svg>`,
+      check: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="grey" stroke-width="2"><circle cx="12" cy="12" r="9"/></svg>`,
+      checked: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="M22 4 12 14.01l-3-3"/></svg>`,
+    };
+
+    let screen = "login";
+    let selectedCat = "Ghee/Oil";
+    let currentProduct = PRODUCTS[6];
+    let editMode = "edit";
+    let searchOpen = false;
+    let query = "";
+    let sheetEdit = false;
+
+    function pkr(n) {
+      return "PKR " + Number(n).toLocaleString("en-US", { maximumFractionDigits: 2 });
+    }
+
+    function filteredProducts() {
+      return PRODUCTS.filter((p) => {
+        const catOk = selectedCat === "all" || p.cat === selectedCat;
+        const q = query.trim().toLowerCase();
+        const qOk = !q || p.name.toLowerCase().includes(q) || String(p.invoice).includes(q) || String(p.mrp).includes(q);
+        return catOk && qOk;
+      });
+    }
+
+    function renderNav() {
+      const nav = document.getElementById("nav");
+      const titles = {
+        login: "",
+        home: "B Mart",
+        details: currentProduct.name,
+        edit: editMode === "add" ? "Add Product" : "Update Product",
+        khata: "Khata Book",
+        profile: "Profile",
+      };
+      const chrome = document.getElementById("chrome");
+      if (screen === "login") {
+        chrome.classList.add("hidden");
+        return;
+      }
+      chrome.classList.remove("hidden");
+      nav.style.display = "flex";
+      let left = "";
+      let right = "";
+      if (screen === "home") {
+        left = `<button class="icon-btn" onclick="go('profile')">${ICONS.user}</button>`;
+        right = `
+          <button class="icon-btn" title="Khata" onclick="go('khata')">${ICONS.note}</button>
+          <button class="icon-btn" title="Categories">${ICONS.brackets}</button>
+          <button class="icon-btn" title="Search" onclick="toggleSearch()">${ICONS.search}</button>`;
+      } else if (screen === "details") {
+        left = `<button class="icon-btn" onclick="go('home')">${ICONS.back}</button>`;
+        right = `<button class="icon-btn" onclick="openEdit()">${ICONS.pen}</button>`;
+      } else if (screen === "edit") {
+        left = `<button class="icon-btn" onclick="go(editMode==='add'?'home':'details')">${ICONS.back}</button>`;
+      } else if (screen === "khata") {
+        left = `<button class="icon-btn" onclick="go('home')">${ICONS.back}</button>`;
+        right = `<button class="icon-btn" onclick="openSheet(false)">${ICONS.plus}</button>`;
+      } else if (screen === "profile") {
+        left = `<button class="icon-btn" onclick="go('home')">${ICONS.back}</button>`;
+      }
+      nav.innerHTML = `
+        <div class="nav-left">${left}</div>
+        <div class="nav-title">${titles[screen]}</div>
+        <div class="nav-right">${right}</div>`;
+    }
+
+    function renderChips() {
+      document.getElementById("chips").innerHTML = CATEGORIES.map((c) =>
+        `<button class="chip ${c === selectedCat ? "on" : ""}" onclick="setCat('${c}')">${c}</button>`
+      ).join("");
+    }
+
+    function renderProducts() {
+      const list = filteredProducts();
+      const margin = list.reduce((s, p) => s + Math.max(0, p.mrp - p.invoice), 0);
+      document.getElementById("productCount").textContent =
+        `${list.length} product${list.length === 1 ? "" : "s"}${selectedCat === "all" ? "" : " in " + selectedCat}`;
+      document.getElementById("marginTotal").textContent = margin > 0 ? "Total margin: " + pkr(margin) : "";
+      document.getElementById("productList").innerHTML = list.map((p) => `
+        <div class="product-row" onclick="openDetails('${p.id}')">
+          <div class="thumb ph" style="background:${p.color};color:${p.color === "#f3efe6" ? "#333" : "#fff"}">${p.letter}</div>
+          <div style="flex:1;min-width:0">
+            <div class="p-name">${p.name}</div>
+            <div class="p-prices">
+              <div class="left">Invoice <b>${pkr(p.invoice)}</b></div>
+              <div class="vbar"></div>
+              <div class="right">MRP <b>${pkr(p.mrp)}</b></div>
+            </div>
+          </div>
+        </div>`).join("") + "<div style='height:88px'></div>";
+    }
+
+    function renderDetails() {
+      const p = currentProduct;
+      document.getElementById("detailsBody").innerHTML = `
+        <div class="hero thumb ph" style="aspect-ratio:1.15;width:100%;height:auto;border-radius:16px;font-size:64px;background:${p.color};color:${p.color === "#f3efe6" ? "#333" : "#fff"}">${p.letter}</div>
+        <h3>${p.name}</h3>
+        <div class="date">${p.updated}</div>
+        <div class="cat-pill">${p.cat}</div>
+        <div class="price-split">
+          <div class="col"><small>Invoice</small><b>${pkr(p.invoice)}</b></div>
+          <div class="div"></div>
+          <div class="col"><small>MRP</small><b>${pkr(p.mrp)}</b></div>
+        </div>
+        ${p.extra ? `<div class="extra"><small>Product Extra Info</small><b>${p.extra}</b></div>` : ""}
+        <button class="btn btn-primary" style="width:100%" type="button" onclick="openEdit()">EDIT DETAILS</button>
+      `;
+    }
+
+    function fillEdit() {
+      const p = currentProduct;
+      const img = document.getElementById("editImg");
+      img.style.background = editMode === "add" ? "var(--card)" : p.color;
+      img.textContent = editMode === "add" ? "+" : p.letter;
+      img.style.color = p.color === "#f3efe6" ? "#333" : "#fff";
+      document.getElementById("fName").value = editMode === "add" ? "" : p.name;
+      document.getElementById("fInvoice").value = editMode === "add" ? "" : p.invoice;
+      document.getElementById("fMrp").value = editMode === "add" ? "" : p.mrp;
+      document.getElementById("fCat").value = editMode === "add" ? selectedCat === "all" ? "" : selectedCat : p.cat;
+      document.getElementById("fExtra").value = editMode === "add" ? "" : p.extra;
+      document.getElementById("editSubmit").textContent = editMode === "add" ? "SAVE" : "UPDATE";
+    }
+
+    function renderKhata() {
+      document.getElementById("khataList").innerHTML = KHATA.map((sec) => {
+        const cards = sec.items.map((it, i) => `
+          <div class="khata-card ${i === 0 ? "first" : ""} ${i === sec.items.length - 1 ? "last" : ""} ${it.done ? "done" : ""}" onclick="openSheet(true, ${JSON.stringify(it.name)}, ${JSON.stringify(it.desc)})">
+            <div style="flex:1;min-width:0">
+              <div class="cname">${it.name}</div>
+              <div class="cdesc">${it.desc}</div>
+              <div class="cmeta"><span>by ${it.by}</span><span style="font-style:normal;opacity:.7">${it.time}</span></div>
+            </div>
+            <div style="display:flex;flex-direction:column;align-items:flex-end;gap:8px">
+              <div class="amount">${pkr(it.amount)}</div>
+              <div class="check">${it.done ? ICONS.checked : ICONS.check}</div>
+            </div>
+          </div>`).join("");
+        return `<div class="date-head"><span class="day">${sec.date}</span><span>${pkr(sec.total)}</span></div>${cards}`;
+      }).join("");
+    }
+
+    function go(name) {
+      screen = name;
+      document.querySelectorAll(".screen").forEach((el) => el.classList.toggle("active", el.id === "view-" + name));
+      closeSheet(true);
+      renderNav();
+      if (name === "home") { renderChips(); renderProducts(); }
+      if (name === "details") renderDetails();
+      if (name === "edit") fillEdit();
+      if (name === "khata") renderKhata();
+      history.replaceState(null, "", "#" + name);
+    }
+
+    function setCat(c) {
+      selectedCat = c;
+      renderChips();
+      renderProducts();
+    }
+
+    function toggleSearch() {
+      searchOpen = !searchOpen;
+      document.getElementById("searchWrap").classList.toggle("show", searchOpen);
+      if (searchOpen) document.getElementById("searchInput").focus();
+      else { query = ""; document.getElementById("searchInput").value = ""; renderProducts(); }
+    }
+
+    function openDetails(id) {
+      currentProduct = PRODUCTS.find((p) => p.id === id) || PRODUCTS[0];
+      go("details");
+    }
+    function openEdit() {
+      editMode = "edit";
+      go("edit");
+    }
+    function openAdd() {
+      editMode = "add";
+      go("edit");
+    }
+
+    function openSheet(isEdit, name = "", desc = "") {
+      sheetEdit = !!isEdit;
+      document.getElementById("sheetTitle").textContent = isEdit ? "Update Khata Entry" : "New Khata Entry";
+      document.getElementById("sheetSave").textContent = isEdit ? "Update Entry" : "Save Entry";
+      document.getElementById("custName").value = name;
+      document.getElementById("custDesc").value = desc;
+      updateCalc();
+      document.getElementById("scrim").classList.add("show");
+      document.getElementById("khataSheet").classList.add("open");
+      setTimeout(() => document.getElementById(isEdit ? "custDesc" : "custName").focus(), 50);
+    }
+    function closeSheet(silent) {
+      document.getElementById("scrim").classList.remove("show");
+      document.getElementById("khataSheet").classList.remove("open");
+    }
+
+    function evalExpr(raw) {
+      const expr = raw.replace(/x/gi, "*").replace(/[^\d+\-*/().\s]/g, "");
+      if (!expr.trim()) return null;
+      try {
+        const v = Function(`"use strict"; return (${expr})`)();
+        return typeof v === "number" && isFinite(v) ? v : null;
+      } catch { return null; }
+    }
+
+    function parseKhata(text) {
+      const lines = text.split("\n");
+      let total = 0;
+      const htmlLines = lines.map((line) => {
+        if (!line) return "\n";
+        if (line.includes("*")) {
+          const idx = line.indexOf("*");
+          const after = line.slice(idx + 1);
+          const val = evalExpr(after) ?? evalExpr(line.replace("*", ""));
+          if (val != null) {
+            total += val;
+            return line.replace(/</g, "&lt;") + `<span class="eq"> = ${val}</span>\n`;
+          }
+        } else {
+          const nums = line.match(/(^|\s)(\d+(?:\.\d+)?)(?=\s|$)/g);
+          if (nums) nums.forEach((n) => { total += parseFloat(n); });
+        }
+        return line.replace(/</g, "&lt;") + "\n";
+      });
+      return { total, html: htmlLines.join("") };
+    }
+
+    function updateCalc() {
+      const text = document.getElementById("custDesc").value;
+      const { total, html } = parseKhata(text);
+      document.getElementById("ghost").innerHTML = html;
+      document.getElementById("sheetTotal").textContent = total ? Number(total).toLocaleString("en-US") : "";
+      const canSave = document.getElementById("custName").value.trim() && text.trim();
+      document.getElementById("sheetSave").disabled = !canSave;
+    }
+
+    document.getElementById("custDesc").addEventListener("input", updateCalc);
+    document.getElementById("custName").addEventListener("input", updateCalc);
+    document.getElementById("searchInput").addEventListener("input", (e) => {
+      query = e.target.value;
+      renderProducts();
+    });
+    document.getElementById("delay").addEventListener("input", (e) => {
+      document.getElementById("delayLabel").textContent = e.target.value + "s";
+    });
+
+    const themeBtn = document.getElementById("themeBtn");
+    function applyTheme(t) {
+      document.documentElement.setAttribute("data-theme", t);
+      themeBtn.textContent = t === "dark" ? "Light mode" : "Dark mode";
+      localStorage.setItem("bmart-ui-theme", t);
+    }
+    themeBtn.onclick = () => applyTheme(document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark");
+    applyTheme(localStorage.getItem("bmart-ui-theme") || "dark");
+
+    const now = new Date();
+    document.getElementById("clock").textContent = now.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: false });
+
+    const start = (location.hash || "#login").slice(1);
+    if (start === "sheet") {
+      go("khata");
+      openSheet(true, "Yasir", "Sting 130\nSting 130\nSting 130\nWasool *-100");
+    } else {
+      go(["login","home","details","edit","khata","profile"].includes(start) ? start : "login");
+    }
+  </script>
+</body>
+</html>
