@@ -15,6 +15,7 @@
   },
   "dependencies": {
     "@d11/react-native-fast-image": "^8.13.0",
+    "@expo-google-fonts/plus-jakarta-sans": "^0.4.2",
     "@expo/html-elements": "^0.10.1",
     "@expo/vector-icons": "^15.0.2",
     "@gluestack-ui/core": "^3.0.12",
@@ -25,6 +26,7 @@
     "@react-aria/ssr": "^3.10.0",
     "@react-aria/utils": "^3.34.0",
     "@react-native-async-storage/async-storage": "2.2.0",
+    "@react-native-community/slider": "5.1.2",
     "@react-native-firebase/app": "^24.0.0",
     "@react-native-firebase/messaging": "^24.0.0",
     "@react-native-menu/menu": "^2.0.0",
