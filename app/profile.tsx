@@ -2,25 +2,33 @@ import { useTheme } from "@react-navigation/native";
 import { router, Stack } from "expo-router";
 import { useEffect, useState } from "react";
 import { Alert, View } from "react-native";
-import { LogOut, UserCircle2 } from "lucide-react-native";
+import Slider from "@react-native-community/slider";
+import { LogOut, Timer, UserCircle2 } from "lucide-react-native";
 import CustomButton from "@components/CustomButton";
 import { Text } from "@components/ui/text";
 import { Heading } from "@components/ui/heading";
 import { ButtonText } from "@components/ui/button";
-import { supabase } from "@src/network/supabase";
+import { ensureSession, supabase } from "@src/network/supabase";
 import { getFcmToken, unregisterDeviceToken } from "@src/network/fcm";
+import {
+  KHATA_UNDO_MAX_SEC,
+  KHATA_UNDO_MIN_SEC,
+  KHATA_UNDO_STEP_SEC,
+  useKhataUndoDelay,
+} from "@src/hooks/useKhataUndoDelay";
 
 const EMAIL_DOMAIN = "@bmart.com";
 
 const Profile = () => {
   const { colors } = useTheme();
+  const { seconds, setDelaySeconds } = useKhataUndoDelay();
 
   const [email, setEmail] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    supabase.auth.getUser().then(({ data }) => {
-      setEmail(data.user?.email ?? null);
+    ensureSession().then((session) => {
+      setEmail(session?.user?.email ?? null);
     });
   }, []);
 
@@ -36,8 +44,8 @@ const Profile = () => {
         style: "destructive",
         onPress: async () => {
           setLoading(true);
-          const { data } = await supabase.auth.getUser();
-          const userId = data.user?.id;
+          const session = await ensureSession();
+          const userId = session?.user?.id;
           if (userId) {
             const token = await getFcmToken();
             await unregisterDeviceToken(userId, token);
@@ -78,6 +86,62 @@ const Profile = () => {
           <Text size="sm" style={{ color: colors.text + "80", marginTop: 4 }}>
             v1.2
           </Text>
+        </View>
+
+        <View
+          style={{
+            backgroundColor: colors.card,
+            borderRadius: 16,
+            padding: 16,
+            marginBottom: 24,
+          }}
+        >
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "space-between",
+              marginBottom: 8,
+            }}
+          >
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+              <Timer size={18} color={colors.primary} />
+              <Text size="md" bold style={{ color: colors.text }}>
+                Khata undo delay
+              </Text>
+            </View>
+            <Text size="md" bold style={{ color: colors.primary }}>
+              {seconds}s
+            </Text>
+          </View>
+          <Text size="xs" style={{ color: colors.text + "80", marginBottom: 12 }}>
+            After you tap the tick, wait this long before the change is saved.
+          </Text>
+          <Slider
+            minimumValue={KHATA_UNDO_MIN_SEC}
+            maximumValue={KHATA_UNDO_MAX_SEC}
+            step={KHATA_UNDO_STEP_SEC}
+            value={seconds}
+            onValueChange={(value) => setDelaySeconds(value, false)}
+            onSlidingComplete={(value) => setDelaySeconds(value, true)}
+            minimumTrackTintColor={colors.primary}
+            maximumTrackTintColor={colors.border}
+            thumbTintColor={colors.primary}
+          />
+          <View
+            style={{
+              flexDirection: "row",
+              justifyContent: "space-between",
+              marginTop: 4,
+            }}
+          >
+            <Text size="xs" style={{ color: colors.text + "60" }}>
+              {KHATA_UNDO_MIN_SEC}s
+            </Text>
+            <Text size="xs" style={{ color: colors.text + "60" }}>
+              {KHATA_UNDO_MAX_SEC}s
+            </Text>
+          </View>
         </View>
 
         <CustomButton
