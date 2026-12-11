@@ -40,3 +40,6 @@ yarn-error.*
 *.tsbuildinfo
 .yarn/install-state.gz
 build
+
+# Platform-generated environment
+/.env
