@@ -39,3 +39,4 @@ yarn-error.*
 # typescript
 *.tsbuildinfo
 .yarn/install-state.gz
+build
