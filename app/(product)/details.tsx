@@ -16,18 +16,21 @@ import { Box } from "@components/ui/box";
 import { Heading } from "@components/ui/heading";
 import { HStack } from "@components/ui/hstack";
 import { SquarePen, TrendingUp } from "lucide-react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BlurTargetView } from "expo-blur";
 import CustomImage from "@/src/components/CustomImage";
 import ImageViewer, { ImageViewerSource } from "@/src/components/ImageViewer";
 import { LinearGradient } from "expo-linear-gradient";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { measure } from "react-native-reanimated";
+import { useAppDock } from "@src/dock";
 
 const ProductDetails = () => {
   const { colors, dark } = useTheme();
 
-  const inset = useSafeAreaInsets();
+  const { height: dockHeight } = useAppDock({
+    mode: "hidden",
+    onPlus: () => router.navigate("/(product)/add"),
+  });
   const blurTargetRef = useRef<View | null>(null);
   const [viewerSource, setViewerSource] = useState<ImageViewerSource | null>(
     null,
@@ -119,7 +122,7 @@ const ProductDetails = () => {
             contentContainerStyle={{
               backgroundColor: colors.background,
               flexGrow: 1,
-              paddingBottom: inset.bottom + 15,
+              paddingBottom: dockHeight + 24,
             }}
           >
             <Box className="sm:self-center sm:w-[500px]">

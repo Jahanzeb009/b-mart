@@ -1,8 +1,9 @@
 import { useTheme } from "@react-navigation/native";
 import { router, Stack } from "expo-router";
 import { useEffect, useState } from "react";
+import { useAppDock } from "@src/dock";
 import { Alert, View } from "react-native";
-import Slider from "@react-native-community/slider";
+import NativeSlider from "@components/NativeSlider";
 import { LogOut, Timer, UserCircle2 } from "lucide-react-native";
 import CustomButton from "@components/CustomButton";
 import { Text } from "@components/ui/text";
@@ -36,6 +37,11 @@ const Profile = () => {
     ? email.slice(0, -EMAIL_DOMAIN.length)
     : email;
 
+  const { height: dockHeight } = useAppDock({
+    mode: "tabs-only",
+    active: "profile",
+  });
+
   const onSignOut = () => {
     Alert.alert("Sign out", "Are you sure you want to sign out?", [
       { text: "Cancel", style: "cancel" },
@@ -68,7 +74,12 @@ const Profile = () => {
         options={{ title: "Profile", headerTitleAlign: "center" }}
       />
       <View
-        style={{ flex: 1, backgroundColor: colors.background, padding: 24 }}
+        style={{
+          flex: 1,
+          backgroundColor: colors.background,
+          padding: 24,
+          paddingBottom: 24 + dockHeight,
+        }}
       >
         <View
           style={{
@@ -117,9 +128,9 @@ const Profile = () => {
           <Text size="xs" style={{ color: colors.text + "80", marginBottom: 12 }}>
             After you tap the tick, wait this long before the change is saved.
           </Text>
-          <Slider
-            minimumValue={KHATA_UNDO_MIN_SEC}
-            maximumValue={KHATA_UNDO_MAX_SEC}
+          <NativeSlider
+            min={KHATA_UNDO_MIN_SEC}
+            max={KHATA_UNDO_MAX_SEC}
             step={KHATA_UNDO_STEP_SEC}
             value={seconds}
             onValueChange={(value) => setDelaySeconds(value, false)}
@@ -147,9 +158,14 @@ const Profile = () => {
         <CustomButton
           onPress={onSignOut}
           loading={loading}
-          style={{ backgroundColor: "#ef4444" }}
+          size="xl"
+          style={{
+            backgroundColor: "#ef4444",
+            borderRadius: 12,
+            height: 52,
+          }}
         >
-          <LogOut size={18} color="white" style={{ marginRight: 8 }} />
+          <LogOut size={20} color="white" />
           <ButtonText className="color-white">Sign out</ButtonText>
         </CustomButton>
       </View>

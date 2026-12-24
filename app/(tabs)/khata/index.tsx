@@ -23,17 +23,16 @@ import * as Haptics from "expo-haptics";
 import { Text } from "@components/ui/text";
 import { KhataRenderItem } from "@components/Khata";
 import { KhataItemTypes } from "@types";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SheetManager } from "react-native-actions-sheet";
 import { parseKhata } from "@helper";
 import { formatCurrency } from "@utils";
 import { useKhataUndoDelay } from "@src/hooks/useKhataUndoDelay";
+import { useAppDock } from "@src/dock";
 
 type PendingToggle = { targetValue: boolean; startedAt: number };
 
 const KhataList = () => {
   const { colors } = useTheme();
-  const inset = useSafeAreaInsets();
   const { delayMs } = useKhataUndoDelay();
   const delayMsRef = useRef(delayMs);
   useEffect(() => {
@@ -153,6 +152,17 @@ const KhataList = () => {
 
   const [editMode, setEditMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+
+  const { height: dockHeight } = useAppDock({
+    mode: editMode ? "hidden" : "full",
+    active: "khata",
+    onPlus: () => {
+      Haptics.selectionAsync();
+      SheetManager.show("add-khata-sheet", {
+        payload: { uniqueCustNames: Array.from(custNames) },
+      });
+    },
+  });
 
   const khataList = useMemo(() => {
     const khataSectionArr = khataData.reduce(
@@ -307,7 +317,8 @@ const KhataList = () => {
                   <Trash2 size={20} color="#ef4444" strokeWidth={2.5} />
                 </Pressable>
               </View>
-            ) : (
+            ) : null,
+             /* (
               <View
                 style={{
                   flexDirection: "row",
@@ -330,7 +341,7 @@ const KhataList = () => {
                   <Plus size={20} color={colors.text} strokeWidth={2.5} />
                 </Pressable>
               </View>
-            ),
+            ), */
         }}
       />
 
@@ -422,7 +433,7 @@ const KhataList = () => {
           keyExtractor={(item) => item.id}
           contentContainerStyle={{
             paddingHorizontal: 15,
-            paddingBottom: inset.bottom + 15,
+            paddingBottom: dockHeight + 24,
           }}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"

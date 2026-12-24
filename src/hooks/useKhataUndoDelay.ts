@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 
 const STORAGE_KEY = "settings:khataUndoDelaySec";
 
-export const KHATA_UNDO_MIN_SEC = 5;
+export const KHATA_UNDO_MIN_SEC = 1;
 export const KHATA_UNDO_MAX_SEC = 60;
 export const KHATA_UNDO_STEP_SEC = 5;
 export const KHATA_UNDO_DEFAULT_SEC = 15;

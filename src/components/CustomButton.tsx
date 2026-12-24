@@ -2,12 +2,10 @@ import React, { useState } from "react";
 import { useTheme } from "@react-navigation/native";
 import { selectionAsync } from "expo-haptics";
 import Animated, {
-  LinearTransition,
   useAnimatedStyle,
   withTiming,
 } from "react-native-reanimated";
 import { Button } from "./ui/button";
-import { IButtonProps } from "@gluestack-ui/core/lib/esm/button/creator/types";
 import { Spinner } from "./ui/spinner";
 import { StyleSheet } from "react-native";
 
@@ -17,7 +15,7 @@ const CustomButton = ({
   children,
   loading,
   ...props
-}: IButtonProps & { loading?: boolean }) => {
+}: React.ComponentProps<typeof Button> & { loading?: boolean }) => {
   const { colors } = useTheme();
   const [isPressed, setIsPressed] = useState(false);
 
@@ -32,7 +30,7 @@ const CustomButton = ({
   });
 
   return (
-    <Animated.View layout={LinearTransition} style={aniStyle}>
+    <Animated.View style={aniStyle}>
       <Button
         onPressIn={() => setIsPressed(true)}
         onPressOut={() => setIsPressed(false)}

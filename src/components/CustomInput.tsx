@@ -80,6 +80,8 @@ const CustomInput = forwardRef<TextInput, CustomTextInputProps>(
       borderColor: withTiming(isFocused ? colors.primary : colors.border),
     }));
 
+    const isCompact = !label && !overlay && !rest.multiline;
+
     return (
       <Animated.View
         style={[
@@ -90,26 +92,30 @@ const CustomInput = forwardRef<TextInput, CustomTextInputProps>(
             flexDirection: "row",
             alignItems: "center",
             gap: 10,
+            ...(isCompact ? { minHeight: 48 } : null),
           },
           aniStyle,
           containerStyle,
         ]}
       >
-        {leftIcon && <View style={{ paddingLeft: 10 }}>{leftIcon}</View>}
+        {leftIcon && <View style={{ paddingLeft: 12 }}>{leftIcon}</View>}
         <Pressable
           onPress={() => inputRef.current?.focus()}
           style={[
             {
               flex: 1,
+              justifyContent: "center",
               gap: Platform.select({
                 web: 5,
                 default: 0,
               }),
-              paddingBottom: Platform.select({
-                web: 5,
-                default: 0,
-              }),
-              paddingTop: 5,
+              paddingBottom: label
+                ? Platform.select({
+                    web: 5,
+                    default: 0,
+                  })
+                : 0,
+              paddingTop: label ? 5 : 0,
               paddingLeft: !!leftIcon ? 0 : 8,
             },
             pressableStyle,
@@ -126,7 +132,7 @@ const CustomInput = forwardRef<TextInput, CustomTextInputProps>(
               {label}
             </Text>
           )}
-          <View>
+          <View style={isCompact ? { flex: 1, justifyContent: "center" } : undefined}>
             {overlay && (
               <View
                 pointerEvents="none"
@@ -154,9 +160,13 @@ const CustomInput = forwardRef<TextInput, CustomTextInputProps>(
                   color: colors.text,
                   fontFamily: FONT.regular,
                   outline: "none",
-                  paddingVertical: INPUT_VERTICAL_PADDING,
+                  paddingVertical: isCompact ? 0 : INPUT_VERTICAL_PADDING,
                   paddingHorizontal: INPUT_HORIZONTAL_PADDING,
                   backgroundColor: "transparent",
+                  textAlignVertical: "center",
+                  ...(Platform.OS === "android"
+                    ? { includeFontPadding: false }
+                    : null),
                 },
                 style,
               ]}

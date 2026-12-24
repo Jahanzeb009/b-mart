@@ -46,7 +46,7 @@ const Login = () => {
       return;
     }
 
-    router.replace("/(product)");
+    router.replace("/");
   };
 
   return (

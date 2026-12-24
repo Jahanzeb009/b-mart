@@ -248,12 +248,21 @@ export function useRealtimeTable<T extends Row>({
     return () => sub.remove();
   }, [isHydrated, deltaSync]);
 
+  const fetchSingleRowRef = useRef(fetchSingleRow);
+  fetchSingleRowRef.current = fetchSingleRow;
+  const removeRowsRef = useRef(removeRows);
+  removeRowsRef.current = removeRows;
+
   // Realtime subscription. channelEpoch forces a resubscribe after resume so
   // the socket is opened with the refreshed JWT.
+  // Channel names include the epoch: supabase.channel(name) returns an already
+  // subscribed instance if the name matches, and .on() then throws.
   useEffect(() => {
     if (!sessionReady) return;
+
+    const channelName = `rt:${table}:${channelEpoch}`;
     const channel = supabase
-      .channel(`rt:${table}`)
+      .channel(channelName)
       .on(
         // @ts-ignore - postgres_changes is a valid event for supabase realtime
         "postgres_changes",
@@ -262,10 +271,10 @@ export function useRealtimeTable<T extends Row>({
           console.log(`[realtime:${table}] event`, payload.eventType, payload);
           if (payload.eventType === "DELETE") {
             const id = payload.old?.id;
-            if (id) removeRows([id]);
+            if (id) removeRowsRef.current([id]);
           } else {
             const id = payload.new?.id;
-            if (id) fetchSingleRow(id);
+            if (id) fetchSingleRowRef.current(id);
           }
         },
       )
@@ -277,9 +286,9 @@ export function useRealtimeTable<T extends Row>({
         );
       });
     return () => {
-      supabase.removeChannel(channel);
+      void supabase.removeChannel(channel);
     };
-  }, [table, sessionReady, channelEpoch, fetchSingleRow, removeRows]);
+  }, [table, sessionReady, channelEpoch]);
 
   return {
     data,

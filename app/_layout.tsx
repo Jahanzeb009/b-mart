@@ -18,6 +18,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { Sheets } from "@/src/sheets";
 import { StackNavigator } from "@/src/navigation";
 import { applyAppFonts, Dark, Light, useAppFonts } from "@src/theme";
+import { AppDock, AppDockProvider } from "@src/dock";
 
 export {
   // Catch any errors thrown by the Layout component.
@@ -26,7 +27,7 @@ export {
 
 export const unstable_settings = {
   // Ensure that reloading on `/modal` keeps a back button present.
-  initialRouteName: "(product)/index",
+  initialRouteName: "(tabs)",
 };
 
 // Prevent the splash screen from auto-hiding before asset loading is complete.
@@ -94,7 +95,7 @@ const RootLayout = () => {
     if (!session && !onLoginScreen) {
       router.replace("/login");
     } else if (session && onLoginScreen) {
-      router.replace("/(product)");
+      router.replace("/");
     }
   }, [authReady, fontsLoaded, session, segments]);
 
@@ -121,10 +122,13 @@ const RootLayout = () => {
         <KeyboardProvider>
           <GestureHandlerRootView style={rootStyle}>
             <ThemeProvider value={isDark ? Dark : Light}>
-              <SheetProvider>
-                <Sheets />
-                <StackNavigator isDark={isDark} authReady={authReady} />
-              </SheetProvider>
+              <AppDockProvider>
+                <SheetProvider>
+                  <StackNavigator isDark={isDark} authReady={authReady} />
+                  <AppDock />
+                  <Sheets />
+                </SheetProvider>
+              </AppDockProvider>
             </ThemeProvider>
           </GestureHandlerRootView>
         </KeyboardProvider>

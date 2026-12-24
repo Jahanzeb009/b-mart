@@ -34,28 +34,20 @@ export const StackNavigator = ({
         headerTitleStyle: {
           fontFamily: FONT.semibold,
         },
+        animation: "fade_from_bottom",
+        animationDuration: 280,
       }}
     >
-      <Stack.Screen
-        name="(product)/index"
-        options={{
-          title: "B Mart",
-          headerShadowVisible: false,
-
-          headerTitleAlign: "center",
-        }}
-      />
+      <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       <Stack.Screen name="(product)/add" />
       <Stack.Screen
         name="(product)/details"
         options={{
-          headerTransparent:  Platform.OS !== "web",
+          headerTransparent: Platform.OS !== "web",
           title: "Product Details",
         }}
       />
-      <Stack.Screen name="(khata)/index" />
       <Stack.Screen name="login" options={{ headerShown: false }} />
-      <Stack.Screen name="profile" />
     </Stack>
   );
 };

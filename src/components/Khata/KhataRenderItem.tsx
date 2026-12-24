@@ -1,6 +1,5 @@
 import {
   NativeSyntheticEvent,
-  Platform,
   Pressable,
   StyleSheet,
   TextLayoutEventData,
@@ -11,14 +10,14 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from "react-native-reanimated";
-import { HStack } from "../ui/hstack";
-import { VStack } from "../ui/vstack";
 import {
   CheckCircle2,
   ChevronDown,
   Circle,
-  CircleCheckBig,
+  CircleCheck,
+  Clock,
   Undo2,
+  User,
 } from "lucide-react-native";
 import { Text } from "../ui/text";
 import { formatCurrency } from "@utils";
@@ -26,7 +25,7 @@ import { KhataItemTypes } from "@types";
 import { useCallback, useEffect, useState } from "react";
 import { useTheme } from "@react-navigation/native";
 import { calculateTotal } from "@helper";
-import { LinearGradient } from "expo-linear-gradient";
+import { selectionAsync } from "expo-haptics";
 
 const COLLAPSED_LINES = 2;
 
@@ -37,8 +36,6 @@ const KhataRenderItem = ({
   onSelect,
   onLongPress,
   onPress,
-  index,
-  totalCount,
   pendingTarget,
   pendingStartedAt,
   pendingDelayMs,
@@ -65,14 +62,17 @@ const KhataRenderItem = ({
   const is_completed = item.is_completed;
 
   const pressed = useSharedValue(0);
-  const { colors, dark } = useTheme();
+  const { colors } = useTheme();
   const rowBg = isSelected ? colors.primary + "15" : colors.card;
-  const canExpand = lineCount > COLLAPSED_LINES && Platform.OS !== "web";
+  const canExpand = lineCount > COLLAPSED_LINES;
+  const muted = colors.text + "99";
 
   const updated_at = new Date(item.updated_at).toLocaleTimeString("en-US", {
     timeStyle: "short",
   });
   const totalAmount = +calculateTotal(item.description)!;
+  const author =
+    item.updated_by_user?.username || item.created_by_user.username;
 
   useEffect(() => {
     setExpanded(false);
@@ -94,28 +94,21 @@ const KhataRenderItem = ({
   const completedStyle = {
     textDecorationLine: is_completed ? "line-through" : "none",
     textDecorationColor: "red",
-    textDecorationStyle: "double",
+    textDecorationStyle: "double" as const,
   };
 
-  const chevronAniStyle = useAnimatedStyle(() => ({
-    transform: [
-      {
-        rotate: withTiming(expanded ? "180deg" : "0deg", { duration: 220 }),
-      },
-    ],
-  }));
-
   return (
-    <Animated.View style={pressStyle}>
+    <Animated.View style={[pressStyle, { marginBottom: 8 }]}>
       <Pressable
         style={{
-          marginTop: index !== 0 ? 3 : 0,
           backgroundColor: rowBg,
-          borderTopLeftRadius: 5,
-          borderTopRightRadius: 5,
-          borderBottomLeftRadius: index === totalCount - 1 ? 20 : 5,
-          borderBottomRightRadius: index === totalCount - 1 ? 20 : 5,
+          borderRadius: 14,
+          borderCurve: "continuous",
+          borderWidth: 1,
+          borderColor: colors.border,
           overflow: "hidden",
+          paddingHorizontal: 12,
+          paddingVertical: 8,
         }}
         onPress={() => {
           if (editMode) {
@@ -137,155 +130,140 @@ const KhataRenderItem = ({
           }
         }}
       >
-        <HStack className="p-3 justify-between items-start">
+        <View style={styles.header}>
           {editMode && (
-            <View style={{ justifyContent: "center", marginRight: 10 }}>
+            <View style={{ marginRight: 6 }}>
               {isSelected ? (
-                <CheckCircle2 size={22} color={colors.primary} />
+                <CheckCircle2 size={20} color={colors.primary} />
               ) : (
-                <Circle size={22} color={colors.text + "50"} />
+                <Circle size={20} color={colors.text + "50"} />
               )}
             </View>
           )}
-          <VStack className="flex-1 gap-1">
+          <Text
+            selectable={false}
+            size="md"
+            bold
+            numberOfLines={1}
+            style={StyleSheet.flatten([
+              { color: colors.text, flex: 1, marginRight: 8 },
+              completedStyle,
+            ])}
+          >
+            {item.cust_name}
+          </Text>
+          {pendingTarget !== undefined && pendingStartedAt !== undefined ? (
+            <UndoPill
+              startedAt={pendingStartedAt}
+              delayMs={pendingDelayMs}
+              onPress={onCancelPending}
+            />
+          ) : (
+            <Pressable
+              onPress={() => onTogglePending(!is_completed)}
+              style={styles.checkHit}
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            >
+              {is_completed ? (
+                <CircleCheck size={20} color={colors.primary} />
+              ) : (
+                <Circle size={20} color={colors.text + "55"} />
+              )}
+            </Pressable>
+          )}
+          <View
+            style={[
+              styles.amountBadge,
+              { backgroundColor: colors.primary + "28" },
+            ]}
+          >
             <Text
               selectable={false}
-              size="lg"
+              size="sm"
               bold
-              // @ts-ignore
-              style={StyleSheet.flatten([
-                { color: colors.text },
-                completedStyle,
-              ])}
+              style={{
+                color: colors.primary,
+                fontVariant: ["tabular-nums"],
+              }}
             >
-              {item.cust_name}
+              {formatCurrency(totalAmount)}
             </Text>
+          </View>
+        </View>
 
-            {!!item.description && (
-              <View>
-                <Text
-                  selectable={false}
-                  size="md"
-                  onTextLayout={onTextLayout}
-                  style={{
-                    position: "absolute",
-                    opacity: 0,
-                    width: "100%",
-                  }}
-                >
-                  {item.description}
-                </Text>
-                <Text
-                  selectable={false}
-                  size="md"
-                  numberOfLines={expanded ? undefined : COLLAPSED_LINES}
-                  style={{ color: colors.text + "99" }}
-                >
-                  {item.description}
-                </Text>
-              </View>
-            )}
+        <View
+          style={[styles.divider, { backgroundColor: colors.border }]}
+        />
 
-            <HStack className="justify-between">
-              <Text
-                selectable={false}
-                size="xs"
-                style={{ color: colors.text + "99", fontStyle: "italic" }}
-              >
-                by{" "}
-                {item.updated_by_user?.username ||
-                  item.created_by_user.username}
-              </Text>
-              <Text
-                selectable={false}
-                size="xs"
-                style={{ color: colors.text + "60" }}
-              >
-                {updated_at}
-              </Text>
-            </HStack>
-          </VStack>
-          <VStack className="items-end gap-2">
-            <View
+        {!!item.description && (
+          <View collapsable={false} style={{ marginBottom: 6 }}>
+            <Text
+              selectable={false}
+              size="sm"
+              onTextLayout={onTextLayout}
+              pointerEvents="none"
+              style={{
+                position: "absolute",
+                left: 0,
+                right: 0,
+                top: 0,
+                opacity: 0.01,
+              }}
+            >
+              {item.description}
+            </Text>
+            <Text
+              selectable={false}
+              size="sm"
+              numberOfLines={expanded ? undefined : COLLAPSED_LINES}
+              style={{ color: colors.text + "CC" }}
+            >
+              {item.description}
+            </Text>
+          </View>
+        )}
+
+        <View style={styles.footer}>
+          <View style={styles.meta}>
+            <User size={13} color={muted} />
+            <Text selectable={false} size="xs" style={{ color: muted }}>
+              by {author}
+            </Text>
+            <Clock size={13} color={muted} style={{ marginLeft: 8 }} />
+            <Text selectable={false} size="xs" style={{ color: muted }}>
+              {updated_at}
+            </Text>
+          </View>
+          {canExpand && (
+            <Pressable
+              onPress={() => {
+                selectionAsync();
+                if (editMode) {
+                  onSelect();
+                  return;
+                }
+                setExpanded((pre) => !pre);
+              }}
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
               style={[
-                styles.amountBadge,
-                { backgroundColor: colors.primary + "20" },
+                styles.chevronHit,
+                { backgroundColor: colors.primary + "22" },
               ]}
             >
-              <Text
-                selectable={false}
-                size="md"
-                bold
-                style={{ color: colors.primary }}
-              >
-                {formatCurrency(totalAmount)}
-              </Text>
-            </View>
-            {pendingTarget !== undefined && pendingStartedAt !== undefined ? (
-              <UndoPill
-                startedAt={pendingStartedAt}
-                delayMs={pendingDelayMs}
-                onPress={onCancelPending}
-              />
-            ) : (
-              <Pressable
-                onPress={() => onTogglePending(!is_completed)}
-                style={{ padding: 5 }}
-                hitSlop={{
-                  top: 10,
-                  bottom: 10,
-                  left: 10,
-                  right: 10,
+              <View
+                style={{
+                  transform: [{ rotate: expanded ? "180deg" : "0deg" }],
                 }}
               >
-                {is_completed ? (
-                  <CircleCheckBig color={colors.primary} />
-                ) : (
-                  <Circle color={"grey"} />
-                )}
-              </Pressable>
-            )}
-          </VStack>
-        </HStack>
-
-        {canExpand && (
-          <Pressable
-            onPress={() => {
-              if (editMode) {
-                onSelect();
-              } else {
-                setExpanded((pre) => !pre);
-              }
-            }}
-            hitSlop={{ top: 6, bottom: 6, left: 20, right: 20 }}
-          >
-            <LinearGradient
-              colors={
-                dark
-                  ? [
-                      "rgba(0,0,0,0)",
-                      "rgba(0,0,0,0.18)",
-                      "rgba(0,0,0,0.38)",
-                      "rgba(0,0,0,0.55)",
-                    ]
-                  : [
-                      "rgba(0,0,0,0)",
-                      "rgba(0,0,0,0.04)",
-                      "rgba(0,0,0,0.08)",
-                      "rgba(0,0,0,0.12)",
-                    ]
-              }
-              locations={[0, 0.35, 0.7, 1]}
-              start={{ x: 0.5, y: 0 }}
-              end={{ x: 0.5, y: 1 }}
-              style={styles.expandBar}
-            >
-              <Animated.View style={chevronAniStyle}>
-                <ChevronDown size={24} color={colors.text + "99"} />
-              </Animated.View>
-            </LinearGradient>
-          </Pressable>
-        )}
+                <ChevronDown
+                  size={16}
+                  color={colors.primary}
+                  strokeWidth={3}
+                />
+              </View>
+            </Pressable>
+          )}
+        </View>
       </Pressable>
     </Animated.View>
   );
@@ -324,6 +302,7 @@ const UndoPill = ({
         paddingVertical: 6,
         borderRadius: 999,
         backgroundColor: colors.primary + "15",
+        marginRight: 6,
       }}
       hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
     >
@@ -343,21 +322,44 @@ const UndoPill = ({
 export default KhataRenderItem;
 
 const styles = StyleSheet.create({
-  iconBadge: {
-    width: 26,
-    height: 26,
-    borderRadius: 8,
-    justifyContent: "center",
+  header: {
+    flexDirection: "row",
     alignItems: "center",
+  },
+  checkHit: {
+    width: 28,
+    height: 28,
+    alignItems: "center",
+    justifyContent: "center",
+    marginRight: 2,
   },
   amountBadge: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
   },
-  expandBar: {
-    paddingVertical: 8,
-    justifyContent: "center",
+  divider: {
+    height: StyleSheet.hairlineWidth,
+    marginTop: 6,
+    marginBottom: 6,
+  },
+  footer: {
+    flexDirection: "row",
     alignItems: "center",
+    justifyContent: "space-between",
+  },
+  meta: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    marginRight: 8,
+  },
+  chevronHit: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
   },
 });
