@@ -5,7 +5,6 @@ import React, {
   useRef,
   useState,
 } from "react";
-import { useTheme } from "@react-navigation/native";
 import {
   Platform,
   Pressable,
@@ -21,7 +20,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { Text } from "./ui/text";
-import { FONT } from "@src/theme";
+import { FONT, useTheme } from "@src/theme";
 
 /**
  * Vertical padding applied to the inner TextInput. An overlay that has to line

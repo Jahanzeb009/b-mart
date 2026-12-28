@@ -16,14 +16,15 @@ import {
   SectionList,
 } from "react-native";
 import { useRealtimeTable } from "@src/hooks/useRealtimeTable";
+import { useSyncOnFocus } from "@src/hooks/useSyncOnFocus";
 import { Stack, useFocusEffect } from "expo-router";
-import { useTheme } from "@react-navigation/native";
+import { useTheme } from "@src/theme";
 import { CheckCheck, NotepadText, Plus, Trash2, X } from "lucide-react-native";
 import * as Haptics from "expo-haptics";
 import { Text } from "@components/ui/text";
 import { KhataRenderItem } from "@components/Khata";
 import { KhataItemTypes } from "@types";
-import { SheetManager } from "react-native-actions-sheet";
+import { SheetManager } from "@/src/sheets";
 import { parseKhata } from "@helper";
 import { formatCurrency } from "@utils";
 import { useKhataUndoDelay } from "@src/hooks/useKhataUndoDelay";
@@ -135,9 +136,10 @@ const KhataList = () => {
     });
   }, []);
 
+  useSyncOnFocus(sync);
+
   useFocusEffect(
     useCallback(() => {
-      sync();
       return () => {
         // Flush any pending toggles when leaving the screen so nothing silently dies.
         const pending = pendingTogglesRef.current;
@@ -147,7 +149,7 @@ const KhataList = () => {
           commitToggle(id, entry.targetValue);
         });
       };
-    }, [sync, commitToggle]),
+    }, [commitToggle]),
   );
 
   const [editMode, setEditMode] = useState(false);

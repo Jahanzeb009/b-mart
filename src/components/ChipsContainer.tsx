@@ -1,5 +1,5 @@
 import { ProductCategoryTypes } from "@types";
-import { useTheme } from "@react-navigation/native";
+import { useTheme } from "@src/theme";
 import { forwardRef, useMemo } from "react";
 import { FlatList } from "react-native";
 import { RectButton } from "react-native-gesture-handler";

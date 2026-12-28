@@ -1,7 +1,7 @@
 import { ProductCategoryTypes, ProductTypes } from "@types";
 import { formatCurrency } from "@utils";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import { useTheme } from "@react-navigation/native";
+import { useTheme } from "@src/theme";
 import { router } from "expo-router";
 import { memo, useCallback } from "react";
 import * as Haptics from "expo-haptics";

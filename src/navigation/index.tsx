@@ -1,7 +1,6 @@
-import { useTheme } from "@react-navigation/native";
 import { Stack } from "expo-router";
 import { ActivityIndicator, Platform, View } from "react-native";
-import { FONT } from "@src/theme";
+import { FONT, useTheme } from "@src/theme";
 import LoadingIndicator from "../components/LoadingIndicator";
 
 export const StackNavigator = ({

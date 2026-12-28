@@ -1,4 +1,4 @@
-import { useTheme } from "@react-navigation/native";
+import { useTheme } from "@src/theme";
 import { router, Stack } from "expo-router";
 import { useRef, useState } from "react";
 import {

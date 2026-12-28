@@ -16,14 +16,15 @@ import React, {
   useRef,
   useState,
 } from "react";
-import { useTheme } from "@react-navigation/native";
-import { router, Stack, useFocusEffect } from "expo-router";
+import { useTheme } from "@src/theme";
+import { router, Stack } from "expo-router";
 import { deleteProducts, getCategories } from "@network";
 import { useRealtimeTable } from "@src/hooks/useRealtimeTable";
+import { useSyncOnFocus } from "@src/hooks/useSyncOnFocus";
 import { ProductRenderItem } from "@components/ProductRenderItem";
 import * as Haptics from "expo-haptics";
 import { ProductCategoryTypes, ProductTypes } from "@types";
-import { SheetManager } from "react-native-actions-sheet";
+import { SheetManager } from "@/src/sheets";
 import Fuse from "fuse.js";
 import { RectButton } from "react-native-gesture-handler";
 import { FlashList, FlashListRef } from "@shopify/flash-list";
@@ -78,11 +79,8 @@ const Home = () => {
     selectQuery: "*",
   });
 
-  useFocusEffect(
-    useCallback(() => {
-      sync();
-    }, [sync]),
-  );
+  useSyncOnFocus(sync);
+
   const [isEditingMode, setIsEditingMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [categories, setCategories] = useState<ProductCategoryTypes[]>([]);

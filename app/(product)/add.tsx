@@ -10,7 +10,7 @@ import {
 } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 import { useEffect, useRef, useState } from "react";
-import { useTheme } from "@react-navigation/native";
+import { useTheme } from "@src/theme";
 import {
   addCategory,
   saveProduct,
@@ -20,7 +20,7 @@ import {
 import { ProductCategoryTypes, ProductTypes } from "@types";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { selectionAsync } from "expo-haptics";
-import { SheetManager } from "react-native-actions-sheet";
+import { SheetManager } from "@/src/sheets";
 import CustomInput from "@components/CustomInput";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
@@ -343,16 +343,6 @@ const AddProductScreen = () => {
           }));
         }
       }
-      //  else {
-      //   const preUploadedImage = await SheetManager.show(
-      //     "uploaded-images-sheet"
-      //   );
-      //   if (preUploadedImage)
-      //     setProductInfo((pre) => ({
-      //       ...pre,
-      //       image: preUploadedImage,
-      //     }));
-      // }
     } catch (e) {
       console.log({ e });
     }
@@ -430,16 +420,6 @@ const AddProductScreen = () => {
           }));
         }
       }
-      //  else {
-      //   const preUploadedImage = await SheetManager.show(
-      //     "uploaded-images-sheet"
-      //   );
-      //   if (preUploadedImage)
-      //     setProductInfo((pre) => ({
-      //       ...pre,
-      //       image: preUploadedImage,
-      //     }));
-      // }
     } catch (e) {
       console.log({ e });
     }

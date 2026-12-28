@@ -1,5 +1,5 @@
 import React from "react";
-import { useTheme } from "@react-navigation/native";
+import { useTheme } from "@src/theme";
 import { Fab, FabIcon } from "./ui/fab";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 

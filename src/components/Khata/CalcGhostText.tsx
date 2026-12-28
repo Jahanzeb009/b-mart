@@ -1,4 +1,3 @@
-import { useTheme } from "@react-navigation/native";
 import { memo } from "react";
 import { Platform, Text } from "react-native";
 import {
@@ -6,7 +5,7 @@ import {
   INPUT_VERTICAL_PADDING,
 } from "../CustomInput";
 import { formatAmount, type KhataLine } from "../../helper";
-import { FONT } from "@src/theme";
+import { FONT, useTheme } from "@src/theme";
 
 /**
  * Font metrics shared by the description input and its ghost layer. Both must

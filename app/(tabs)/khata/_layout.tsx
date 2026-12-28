@@ -1,15 +1,6 @@
 import { Stack } from "expo-router";
-import { FONT } from "@src/theme";
+import { tabStackOptions } from "@src/navigation/tabStackOptions";
 
 export default function KhataStack() {
-  return (
-    <Stack
-      screenOptions={{
-        headerTitleAlign: "center",
-        headerShadowVisible: false,
-        headerTitleStyle: { fontFamily: FONT.semibold },
-        animation: "none",
-      }}
-    />
-  );
+  return <Stack screenOptions={tabStackOptions} />;
 }

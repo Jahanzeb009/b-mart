@@ -5,7 +5,7 @@ import {
   TouchableWithoutFeedback,
 } from "react-native";
 import React, { useState } from "react";
-import { useTheme } from "@react-navigation/native";
+import { useTheme } from "@src/theme";
 // import FastImage, { FastImageProps } from "@d11/react-native-fast-image";
 import Animated, { measure, useAnimatedRef } from "react-native-reanimated";
 import { runOnJS, runOnUI } from "react-native-worklets";

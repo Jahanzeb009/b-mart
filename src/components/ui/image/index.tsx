@@ -5,7 +5,7 @@ import { tva } from "@gluestack-ui/utils/nativewind-utils";
 import type { VariantProps } from "@gluestack-ui/utils/nativewind-utils";
 import { Image as ExpoImage } from "expo-image";
 // import FastImage from "@d11/react-native-fast-image";
-import { useTheme } from "@react-navigation/native";
+import { useTheme } from "@src/theme";
 import { Box } from "../box";
 
 // import FastImage from "@d11/react-native-fast-image";

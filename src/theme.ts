@@ -6,7 +6,11 @@ import {
   PlusJakartaSans_800ExtraBold,
   useFonts,
 } from "@expo-google-fonts/plus-jakarta-sans";
-import { DarkTheme, DefaultTheme } from "@react-navigation/native";
+import {
+  DarkTheme,
+  DefaultTheme,
+  useTheme as useNavigationTheme,
+} from "expo-router/react-navigation";
 import { Text, TextInput } from "react-native";
 
 /** Brand blue from the reference screens. */
@@ -66,6 +70,13 @@ export const Dark = {
     text: "#F2F4F8",
   },
 } satisfies typeof DarkTheme;
+
+/**
+ * Theme hook for the app. It reads the same context as the navigation headers,
+ * but with our palette's types: colors are hex strings, so `colors.text + "80"`
+ * is valid. Navigation itself types them as the wider `ColorValue`.
+ */
+export const useTheme = () => useNavigationTheme() as typeof Light;
 
 export const useAppFonts = () =>
   useFonts({

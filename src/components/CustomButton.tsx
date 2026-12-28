@@ -1,5 +1,5 @@
 import { JSX } from "react";
-import { useTheme } from "@react-navigation/native";
+import { useTheme } from "@src/theme";
 import { selectionAsync } from "expo-haptics";
 import { Pressable, StyleProp, TextStyle, View, ViewStyle } from "react-native";
 import Animated, {

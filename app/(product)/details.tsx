@@ -8,7 +8,7 @@ import {
 } from "react-native";
 import React, { useRef, useState } from "react";
 import { router, Stack, useLocalSearchParams } from "expo-router";
-import { useTheme } from "@react-navigation/native";
+import { useTheme } from "@src/theme";
 import { ProductCategoryTypes, ProductTypes } from "@types";
 import { formatCurrency } from "@utils";
 import { Text } from "@components/ui/text";
@@ -20,7 +20,7 @@ import { BlurTargetView } from "expo-blur";
 import CustomImage from "@/src/components/CustomImage";
 import ImageViewer, { ImageViewerSource } from "@/src/components/ImageViewer";
 import { LinearGradient } from "expo-linear-gradient";
-import { useHeaderHeight } from "@react-navigation/elements";
+import { useHeaderHeight } from "expo-router/react-navigation";
 import { measure } from "react-native-reanimated";
 import { useAppDock } from "@src/dock";
 

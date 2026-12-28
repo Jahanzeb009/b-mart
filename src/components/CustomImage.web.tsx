@@ -5,7 +5,7 @@ import {
   DimensionValue,
 } from "react-native";
 import React, { useState } from "react";
-import { useTheme } from "@react-navigation/native";
+import { useTheme } from "@src/theme";
 import { Image, ImageContentFit } from "expo-image";
 const CustomImage = ({
   width,

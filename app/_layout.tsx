@@ -1,9 +1,8 @@
-import { ThemeProvider } from "@react-navigation/native";
+import { ThemeProvider } from "expo-router/react-navigation";
 import { router, useSegments } from "expo-router";
 import { SplashScreen } from "expo-router";
 import { useEffect, useState } from "react";
 import "react-native-reanimated";
-import { SheetProvider } from "react-native-actions-sheet";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { useColorScheme } from "nativewind";
@@ -18,7 +17,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { Sheets } from "@/src/sheets";
 import { StackNavigator } from "@/src/navigation";
 import { applyAppFonts, Dark, Light, useAppFonts } from "@src/theme";
-import { AppDock, AppDockProvider } from "@src/dock";
+import { AppDock } from "@src/dock";
 
 export {
   // Catch any errors thrown by the Layout component.
@@ -122,13 +121,9 @@ const RootLayout = () => {
         <KeyboardProvider>
           <GestureHandlerRootView style={rootStyle}>
             <ThemeProvider value={isDark ? Dark : Light}>
-              <AppDockProvider>
-                <SheetProvider>
-                  <StackNavigator isDark={isDark} authReady={authReady} />
-                  <AppDock />
-                  <Sheets />
-                </SheetProvider>
-              </AppDockProvider>
+              <StackNavigator isDark={isDark} authReady={authReady} />
+              <AppDock />
+              <Sheets />
             </ThemeProvider>
           </GestureHandlerRootView>
         </KeyboardProvider>

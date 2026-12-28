@@ -23,7 +23,7 @@ import { Text } from "../ui/text";
 import { formatCurrency } from "@utils";
 import { KhataItemTypes } from "@types";
 import { useCallback, useEffect, useState } from "react";
-import { useTheme } from "@react-navigation/native";
+import { useTheme } from "@src/theme";
 import { calculateTotal } from "@helper";
 import { selectionAsync } from "expo-haptics";
 

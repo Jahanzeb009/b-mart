@@ -9,7 +9,7 @@ import {
 import { Text } from "@components/ui/text";
 import { Heading } from "@components/ui/heading";
 import { IButtonProps } from "@gluestack-ui/core/lib/esm/button/creator/types";
-import { useTheme } from "@react-navigation/native";
+import { useTheme } from "@src/theme";
 import CustomButton from "./CustomButton";
 
 const CustomAlert = ({
