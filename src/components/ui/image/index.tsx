@@ -1,11 +1,11 @@
 import React, { useState } from "react";
 import { createImage } from "@gluestack-ui/core/image/creator";
-import { ActivityIndicator, Platform, StyleSheet } from "react-native";
+import { Platform, StyleSheet } from "react-native";
 import { tva } from "@gluestack-ui/utils/nativewind-utils";
 import type { VariantProps } from "@gluestack-ui/utils/nativewind-utils";
 import { Image as ExpoImage } from "expo-image";
-import FastImage from "@d11/react-native-fast-image";
-import { useTheme } from "@react-navigation/native";
+// import FastImage from "@d11/react-native-fast-image";
+import { ImageLoader } from "@components/ImageLoader";
 import { Box } from "../box";
 
 // import FastImage from "@d11/react-native-fast-image";
@@ -28,7 +28,8 @@ const imageStyle = tva({
 });
 
 const UIImage = createImage({
-  Root: FastImage,
+  // Root: FastImage,
+  Root: ExpoImage,
 });
 
 type ImageProps = VariantProps<typeof imageStyle> &
@@ -38,7 +39,6 @@ const Image = React.forwardRef<
   ImageProps & { className?: string }
 >(function Image({ size = "md", className, resizeMode, style, ...props }, ref) {
   const [isLoadingImage, setIsLoadingImage] = useState(false);
-  const { colors } = useTheme();
   return (
     <Box>
       <UIImage
@@ -62,14 +62,7 @@ const Image = React.forwardRef<
           style,
         ])}
       />
-      {isLoadingImage && (
-        <ActivityIndicator
-          style={StyleSheet.flatten([
-            StyleSheet.absoluteFillObject,
-            { backgroundColor: "#0009" },
-          ])}
-        />
-      )}
+      {isLoadingImage && <ImageLoader />}
     </Box>
   );
 });

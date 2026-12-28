@@ -9,31 +9,36 @@ import React, {
 import {
   View,
   StyleSheet,
-  ActivityIndicator,
   Pressable,
   Alert,
-  RefreshControl,
   SectionList,
 } from "react-native";
 import { useRealtimeTable } from "@src/hooks/useRealtimeTable";
+import { useSyncOnFocus } from "@src/hooks/useSyncOnFocus";
 import { Stack, useFocusEffect } from "expo-router";
-import { useTheme } from "@react-navigation/native";
+import { useTheme } from "@src/theme";
 import { CheckCheck, NotepadText, Plus, Trash2, X } from "lucide-react-native";
 import * as Haptics from "expo-haptics";
 import { Text } from "@components/ui/text";
 import { KhataRenderItem } from "@components/Khata";
+import { PullToRefresh } from "@components/PullToRefresh";
 import { KhataItemTypes } from "@types";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { SheetManager } from "react-native-actions-sheet";
-import Svg, { Path } from "react-native-svg";
-
-const PENDING_TOGGLE_DELAY_MS = 15*1000; // 15 Sec
+import { SheetManager } from "@/src/sheets";
+import { parseKhata } from "@helper";
+import { formatCurrency } from "@utils";
+import { useKhataUndoDelay } from "@src/hooks/useKhataUndoDelay";
+import { useAppDock } from "@src/dock";
+import { useHeaderInset } from "@src/hooks/useHeaderInset";
 
 type PendingToggle = { targetValue: boolean; startedAt: number };
 
 const KhataList = () => {
   const { colors } = useTheme();
-  const inset = useSafeAreaInsets();
+  const { delayMs } = useKhataUndoDelay();
+  const delayMsRef = useRef(delayMs);
+  useEffect(() => {
+    delayMsRef.current = delayMs;
+  }, [delayMs]);
 
   const [custNames, setCustNames] = useState<Set<string>>(new Set());
   // console.log(custNames);
@@ -106,7 +111,7 @@ const KhataList = () => {
       if (existing) clearTimeout(existing);
       const timeoutId = setTimeout(
         () => commitToggle(id, targetValue),
-        PENDING_TOGGLE_DELAY_MS,
+        delayMsRef.current,
       );
       pendingTimeoutsRef.current.set(id, timeoutId);
       setPendingToggles((prev) => {
@@ -131,9 +136,10 @@ const KhataList = () => {
     });
   }, []);
 
+  useSyncOnFocus(sync);
+
   useFocusEffect(
     useCallback(() => {
-      sync();
       return () => {
         // Flush any pending toggles when leaving the screen so nothing silently dies.
         const pending = pendingTogglesRef.current;
@@ -143,12 +149,29 @@ const KhataList = () => {
           commitToggle(id, entry.targetValue);
         });
       };
-    }, [sync, commitToggle]),
+    }, [commitToggle]),
   );
 
   const [editMode, setEditMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
-  const [sectionHeaderHeight, setSectionHeaderHeight] = useState(0);
+
+  // After the tab has settled, so it doesn't slow down the first visit.
+  useEffect(() => {
+    const timer = setTimeout(SheetManager.prepare, 600);
+    return () => clearTimeout(timer);
+  }, []);
+
+  const headerInset = useHeaderInset();
+  const { height: dockHeight } = useAppDock({
+    mode: editMode ? "hidden" : "full",
+    active: "khata",
+    onPlus: () => {
+      Haptics.selectionAsync();
+      SheetManager.show("add-khata-sheet", {
+        payload: { uniqueCustNames: Array.from(custNames) },
+      });
+    },
+  });
 
   const khataList = useMemo(() => {
     const khataSectionArr = khataData.reduce(
@@ -171,17 +194,23 @@ const KhataList = () => {
       }>,
     );
 
-    const sorted = khataSectionArr.map((k) => ({
-      ...k,
-      data: k.data.sort((a, b) => {
+    const sorted = khataSectionArr.map((k) => {
+      const data = k.data.sort((a, b) => {
         if (a.is_completed !== b.is_completed) return a.is_completed ? 1 : -1;
 
         const _a = new Date(a.created_at);
         const _b = new Date(b.created_at);
 
         return _b.getTime() - _a.getTime();
-      }),
-    }));
+      });
+
+      const total = data.reduce(
+        (sum, item) => sum + parseKhata(item.description ?? "").total,
+        0,
+      );
+
+      return { ...k, data, total };
+    });
 
     sorted.sort((a, b) => {
       const _a = new Date(a.title);
@@ -297,7 +326,8 @@ const KhataList = () => {
                   <Trash2 size={20} color="#ef4444" strokeWidth={2.5} />
                 </Pressable>
               </View>
-            ) : (
+            ) : null,
+             /* (
               <View
                 style={{
                   flexDirection: "row",
@@ -307,7 +337,7 @@ const KhataList = () => {
                   gap: 8,
                 }}
               >
-                {isSyncing ? <ActivityIndicator color={colors.text} /> : null}
+                {isSyncing ? <LoadingIndicator size={28} /> : null}
                 <Pressable
                   onPress={() => {
                     Haptics.selectionAsync();
@@ -320,12 +350,16 @@ const KhataList = () => {
                   <Plus size={20} color={colors.text} strokeWidth={2.5} />
                 </Pressable>
               </View>
-            ),
+            ), */
         }}
       />
 
       <View
-        style={{ flex: 1, backgroundColor: colors.background }}
+        style={{
+          flex: 1,
+          backgroundColor: colors.background,
+          paddingTop: headerInset,
+        }}
         className="w-full md:w-1/2 max-w-[600] self-center"
       >
         <View
@@ -337,109 +371,81 @@ const KhataList = () => {
               : "Not synced yet"}
           </Text>
         </View>
-        <SectionList
-          sections={khataList}
-          refreshControl={
-            <RefreshControl
-              refreshing={isSyncing}
-              onRefresh={refresh}
-              tintColor={colors.text}
-            />
-          }
-          renderSectionHeader={({ section }) => {
-            return (
-              <>
-                <View
-                  onLayout={(e) =>
-                    setSectionHeaderHeight(e.nativeEvent.layout.height)
-                  }
+        <PullToRefresh refreshing={isSyncing} onRefresh={refresh}>
+          <SectionList
+            sections={khataList}
+            renderSectionHeader={({ section }) => (
+              <View
+                style={{
+                  backgroundColor: colors.background,
+                  paddingVertical: 10,
+                  flexDirection: "row",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  gap: 12,
+                }}
+              >
+                <Text
                   style={{
-                    backgroundColor: colors.background,
-                    paddingVertical: 10,
+                    color: colors.text,
+                    opacity: 0.8,
+                    fontWeight: "bold",
+                    flexShrink: 1,
                   }}
                 >
-                  <Text
-                    style={{
-                      color: colors.text,
-                      opacity: 0.8,
-                      fontWeight: "bold",
-                    }}
-                  >
-                    {section.title}
-                  </Text>
-                </View>
-
-                {sectionHeaderHeight > 0 && (
-                  <>
-                    <Svg
-                      width={20}
-                      height={20}
-                      style={{
-                        position: "absolute",
-                        left: 0,
-                        top: sectionHeaderHeight,
-                      }}
-                    >
-                      <Path
-                        d="M0 0 L20 0 Q0 0 0 20 Z"
-                        fill={colors.background}
-                      />
-                    </Svg>
-                    <Svg
-                      width={20}
-                      height={20}
-                      style={{
-                        position: "absolute",
-                        right: 0,
-                        top: sectionHeaderHeight,
-                      }}
-                    >
-                      <Path
-                        d="M20 0 L0 0 Q20 0 20 20 Z"
-                        fill={colors.background}
-                      />
-                    </Svg>
-                  </>
-                )}
-              </>
-            );
-          }}
-          stickySectionHeadersEnabled
-          renderItem={({ item, index, section }) => {
-            const pending = pendingToggles.get(item.id);
-            return (
-              <KhataRenderItem
-                item={item}
-                index={index}
-                totalCount={section.data.length}
-                editMode={editMode}
-                isSelected={selectedIds.has(item.id)}
-                onSelect={() => toggleSelect(item.id)}
-                onLongPress={() => handleEnterEditMode(item.id)}
-                onPress={() => {
-                  Haptics.selectionAsync();
-                  SheetManager.show("add-khata-sheet", {
-                    payload: { item, uniqueCustNames: Array.from(custNames) },
-                  });
-                }}
-                pendingTarget={pending?.targetValue}
-                pendingStartedAt={pending?.startedAt}
-                pendingDelayMs={PENDING_TOGGLE_DELAY_MS}
-                onTogglePending={(target) =>
-                  handleTogglePending(item.id, target)
-                }
-                onCancelPending={() => handleCancelPending(item.id)}
-              />
-            );
-          }}
-          keyExtractor={(item) => item.id}
-          contentContainerStyle={{
-            paddingHorizontal: 15,
-            paddingBottom: inset.bottom + 15,
-          }}
-          showsVerticalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
-        />
+                  {section.title}
+                </Text>
+                <Text
+                  selectable
+                  style={{
+                    color: colors.text,
+                    fontWeight: "bold",
+                    fontVariant: ["tabular-nums"],
+                  }}
+                >
+                  {formatCurrency(section.total)}
+                </Text>
+              </View>
+            )}
+            stickySectionHeadersEnabled
+            removeClippedSubviews={false}
+            extraData={{ editMode, selectedIds, pendingToggles, delayMs }}
+            renderItem={({ item, index, section }) => {
+              const pending = pendingToggles.get(item.id);
+              return (
+                <KhataRenderItem
+                  item={item}
+                  index={index}
+                  totalCount={section.data.length}
+                  editMode={editMode}
+                  isSelected={selectedIds.has(item.id)}
+                  onSelect={() => toggleSelect(item.id)}
+                  onLongPress={() => handleEnterEditMode(item.id)}
+                  onPress={() => {
+                    Haptics.selectionAsync();
+                    SheetManager.show("add-khata-sheet", {
+                      payload: { item, uniqueCustNames: Array.from(custNames) },
+                    });
+                  }}
+                  pendingTarget={pending?.targetValue}
+                  pendingStartedAt={pending?.startedAt}
+                  pendingDelayMs={delayMs}
+                  onTogglePending={(target) =>
+                    handleTogglePending(item.id, target)
+                  }
+                  onCancelPending={() => handleCancelPending(item.id)}
+                />
+              );
+            }}
+            keyExtractor={(item) => item.id}
+            contentContainerStyle={{
+              paddingHorizontal: 15,
+              paddingBottom: dockHeight + 24,
+            }}
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+          />
+        </PullToRefresh>
       </View>
 
       {!isSyncing && khataList.length === 0 ? <ListEmptyComponent /> : null}

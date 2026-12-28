@@ -1,26 +1,23 @@
-import {
-  DarkTheme,
-  DefaultTheme,
-  ThemeProvider,
-  useTheme,
-} from "@react-navigation/native";
-import { router, Stack, useSegments } from "expo-router";
+import { ThemeProvider } from "expo-router/react-navigation";
+import { router, useSegments } from "expo-router";
 import { SplashScreen } from "expo-router";
 import { useEffect, useState } from "react";
 import "react-native-reanimated";
-import { SheetProvider } from "react-native-actions-sheet";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { useColorScheme } from "nativewind";
+import { StatusBar } from "expo-status-bar";
 
 import { GluestackUIProvider } from "@components/ui/gluestack-ui-provider";
 import "@/global.css";
 import { Session } from "@supabase/supabase-js";
-import { supabase } from "@src/network/supabase";
+import { ensureSession, supabase } from "@src/network/supabase";
 import { registerDeviceToken, subscribeToTokenRefresh } from "@src/network/fcm";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { Sheets } from "@/src/sheets";
 import { StackNavigator } from "@/src/navigation";
+import { applyAppFonts, Dark, Light, useAppFonts } from "@src/theme";
+import { AppDock } from "@src/dock";
 
 export {
   // Catch any errors thrown by the Layout component.
@@ -29,15 +26,23 @@ export {
 
 export const unstable_settings = {
   // Ensure that reloading on `/modal` keeps a back button present.
-  initialRouteName: "(product)/index",
+  initialRouteName: "(tabs)",
 };
 
 // Prevent the splash screen from auto-hiding before asset loading is complete.
 SplashScreen.preventAutoHideAsync();
 
 const RootLayout = () => {
+  const [fontsLoaded] = useAppFonts();
   const { colorScheme, setColorScheme } = useColorScheme();
 
+  useEffect(() => {
+    if (fontsLoaded) applyAppFonts();
+  }, [fontsLoaded]);
+
+  // NativeWind v4.2.7: "system" follows the OS and already re-reads
+  // Appearance on AppState active (filters RN 0.82 "unspecified").
+  // Do not pass light/dark here — that pins Appearance and breaks resume.
   useEffect(() => {
     setColorScheme("system");
   }, [setColorScheme]);
@@ -47,22 +52,33 @@ const RootLayout = () => {
   const segments = useSegments();
 
   useEffect(() => {
-    if (authReady) SplashScreen.hideAsync();
-  }, [authReady]);
+    if (authReady && fontsLoaded) SplashScreen.hideAsync();
+  }, [authReady, fontsLoaded]);
 
   useEffect(() => {
     let mounted = true;
 
-    supabase.auth.getSession().then(({ data }) => {
+    // getSession() returns a cached access token even after it expired.
+    // Refresh first so child screens never hit PostgREST / realtime with a dead JWT.
+    ensureSession(true).then((next) => {
       if (!mounted) return;
-      setSession(data.session);
+      setSession(next);
       setAuthReady(true);
     });
 
     const { data: listener } = supabase.auth.onAuthStateChange(
-      (_event, nextSession) => {
+      (event, nextSession) => {
         if (!mounted) return;
-        setSession(nextSession);
+        if (
+          event === "INITIAL_SESSION" ||
+          event === "TOKEN_REFRESHED" ||
+          event === "SIGNED_IN" ||
+          event === "SIGNED_OUT" ||
+          event === "USER_UPDATED"
+        ) {
+          if (event === "INITIAL_SESSION") return;
+          setSession(nextSession);
+        }
       },
     );
 
@@ -73,14 +89,14 @@ const RootLayout = () => {
   }, []);
 
   useEffect(() => {
-    if (!authReady) return;
+    if (!authReady || !fontsLoaded) return;
     const onLoginScreen = segments[0] === "login";
     if (!session && !onLoginScreen) {
       router.replace("/login");
     } else if (session && onLoginScreen) {
-      router.replace("/(product)");
+      router.replace("/");
     }
-  }, [authReady, session, segments]);
+  }, [authReady, fontsLoaded, session, segments]);
 
   useEffect(() => {
     const userId = session?.user.id;
@@ -93,18 +109,21 @@ const RootLayout = () => {
   }, [session?.user.id]);
 
   const isDark = colorScheme === "dark";
+  const rootStyle = {
+    flex: 1,
+    backgroundColor: isDark ? Dark.colors.background : Light.colors.background,
+  };
 
-  // console.log("authReady ", authReady);
   return (
-    <SafeAreaProvider style={{ flex: 1, backgroundColor: "black" }}>
-      <GluestackUIProvider mode={colorScheme}>
+    <SafeAreaProvider style={rootStyle}>
+      <StatusBar style="auto" />
+      <GluestackUIProvider mode="system">
         <KeyboardProvider>
-          <GestureHandlerRootView style={{ flex: 1, backgroundColor: "black" }}>
+          <GestureHandlerRootView style={rootStyle}>
             <ThemeProvider value={isDark ? Dark : Light}>
-              <SheetProvider>
-                <Sheets />
-                <StackNavigator isDark={isDark} authReady={authReady} />
-              </SheetProvider>
+              <StackNavigator isDark={isDark} authReady={authReady} />
+              <AppDock />
+              <Sheets />
             </ThemeProvider>
           </GestureHandlerRootView>
         </KeyboardProvider>
@@ -114,30 +133,3 @@ const RootLayout = () => {
 };
 
 export default RootLayout;
-
-const Dark: typeof DarkTheme = {
-  ...DarkTheme,
-  colors: {
-    ...DarkTheme.colors,
-    background: "#0B0F14",
-    border: "#1F2937",
-    card: "#111827",
-    notification: "#ff453a",
-    primary: "#409cff",
-    text: "#E5E7EB",
-  },
-};
-
-const Light: typeof DefaultTheme = {
-  ...DefaultTheme,
-  colors: {
-    ...DefaultTheme.colors,
-    background: "#f2f2f7",
-    border: "#c5c5c7",
-    card: "#ffffff",
-    // card: "#e7e7f3",
-    notification: "#ff3b30",
-    primary: "#007aff",
-    text: "#1C1C1E",
-  },
-};

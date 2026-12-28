@@ -2,12 +2,10 @@ import {
   View,
   FlatList,
   useWindowDimensions,
-  ActivityIndicator,
   Platform,
   ScrollView,
   Pressable,
   Alert,
-  RefreshControl,
 } from "react-native";
 import React, {
   useCallback,
@@ -16,35 +14,35 @@ import React, {
   useRef,
   useState,
 } from "react";
-import { useTheme } from "@react-navigation/native";
-import { router, Stack, useFocusEffect } from "expo-router";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useTheme } from "@src/theme";
+import { router, Stack } from "expo-router";
 import { deleteProducts, getCategories } from "@network";
 import { useRealtimeTable } from "@src/hooks/useRealtimeTable";
+import { useSyncOnFocus } from "@src/hooks/useSyncOnFocus";
 import { ProductRenderItem } from "@components/ProductRenderItem";
 import * as Haptics from "expo-haptics";
 import { ProductCategoryTypes, ProductTypes } from "@types";
-import { SheetManager } from "react-native-actions-sheet";
+import { SheetManager } from "@/src/sheets";
 import Fuse from "fuse.js";
 import { RectButton } from "react-native-gesture-handler";
+import { useHeaderInset } from "@src/hooks/useHeaderInset";
 import { FlashList, FlashListRef } from "@shopify/flash-list";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
   Trash2,
-  Plus,
-  NotepadText,
   Brackets,
   X,
   Search,
   Package,
   CheckCheck,
-  UserCircle2,
 } from "lucide-react-native";
 import { debounce } from "lodash";
 import { ChipsContainer } from "@components/ChipsContainer";
+import LoadingIndicator from "@components/LoadingIndicator";
+import { PullToRefresh } from "@components/PullToRefresh";
 import { VStack } from "@components/ui/vstack";
-import { FabButton } from "@components/FabButton";
 import { LinearGradient } from "expo-linear-gradient";
+import { useAppDock } from "@src/dock";
 import CustomInput from "@components/CustomInput";
 import { Box } from "@components/ui/box";
 import { Heading } from "@components/ui/heading";
@@ -67,12 +65,9 @@ const setupFuse = (data: ProductTypes[]) => {
 const Home = () => {
   const { colors, dark } = useTheme();
 
-  const inset = useSafeAreaInsets();
-
   let { width } = useWindowDimensions();
   width -= 30 + 15;
 
-  const [showSearch, setShowSearch] = useState(false);
   const {
     data: productList,
     lastSyncAt,
@@ -85,11 +80,8 @@ const Home = () => {
     selectQuery: "*",
   });
 
-  useFocusEffect(
-    useCallback(() => {
-      sync();
-    }, [sync]),
-  );
+  useSyncOnFocus(sync);
+
   const [isEditingMode, setIsEditingMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [categories, setCategories] = useState<ProductCategoryTypes[]>([]);
@@ -123,6 +115,7 @@ const Home = () => {
   const _getCategories = useCallback(async () => {
     try {
       const cats = await getCategories();
+      if (!Array.isArray(cats)) return;
       setCategories((prev) => {
         if (JSON.stringify(prev) === JSON.stringify(cats)) return prev;
         AsyncStorage.setItem("@categories", JSON.stringify(cats));
@@ -137,7 +130,8 @@ const Home = () => {
     AsyncStorage.getItem("@categories").then((cached) => {
       if (cached) {
         try {
-          setCategories(JSON.parse(cached));
+          const parsed = JSON.parse(cached);
+          if (Array.isArray(parsed)) setCategories(parsed);
         } catch {}
       }
       _getCategories();
@@ -228,6 +222,13 @@ const Home = () => {
       });
     }
   };
+
+  const headerInset = useHeaderInset();
+  const { height: dockHeight } = useAppDock({
+    mode: isEditingMode ? "hidden" : "full",
+    active: "home",
+    onPlus: onPressFab,
+  });
 
   const onLongPress = useCallback((item: ProductTypes) => {
     setIsEditingMode((pre) => !pre);
@@ -340,19 +341,24 @@ const Home = () => {
     if (val) setSelectedCategory(val);
   };
 
-  const onSearch = () => {
-    Haptics.selectionAsync();
-    setShowSearch((pre) => !pre);
-    setQueryText("");
-  };
-
-  const chips = (
+  const listHeader = (
     <View
       style={{
-        paddingVertical: 10,
-        backgroundColor: colors.card,
+        paddingTop: 10,
+        paddingBottom: 6,
+        backgroundColor: colors.background,
       }}
     >
+      <CustomInput
+        leftIcon={<Search size={18} color={colors.text + "80"} />}
+        placeholder="Search product"
+        onChangeText={handleSearchChange}
+        containerStyle={{
+          marginHorizontal: 15,
+          marginBottom: 10,
+          backgroundColor: colors.card,
+        }}
+      />
       <ChipsContainer
         ref={flatRef}
         categories={categories}
@@ -364,32 +370,6 @@ const Home = () => {
         }}
       />
 
-      {showSearch && (
-        <CustomInput
-          rightIcon={
-            <X
-              size={24}
-              color={colors.text}
-              style={{ marginRight: 10 }}
-              onPress={onSearch}
-            />
-          }
-          placeholder="Search Product"
-          onChangeText={handleSearchChange}
-          autoFocus
-          containerStyle={{
-            marginTop: 15,
-            paddingVertical: Platform.select({
-              web: 5,
-              default: 0,
-            }),
-            marginHorizontal: 15,
-            backgroundColor: colors.background,
-          }}
-        />
-      )}
-
-      {/* Stats strip */}
       {!isSyncing && totalProducts > 0 && (
         <Box
           className="flex-row justify-between px-4 pb-2 pt-2"
@@ -434,20 +414,7 @@ const Home = () => {
                   <X size={22} color={colors.text} strokeWidth={2.5} />
                 </Pressable>
               )
-            : () => (
-                <Pressable
-                  onPress={() => {
-                    Haptics.selectionAsync();
-                    router.navigate("/profile");
-                  }}
-                  style={{
-                    padding: 5,
-                    paddingLeft: Platform.OS === "web" ? 20 : 5,
-                  }}
-                >
-                  <UserCircle2 size={24} color={colors.text} />
-                </Pressable>
-              ),
+            : undefined,
           headerRight: () =>
             isEditingMode ? (
               <View
@@ -458,7 +425,7 @@ const Home = () => {
                   gap: 10,
                 }}
               >
-                {isSyncing && <ActivityIndicator color={colors.text} />}
+                {isSyncing && <LoadingIndicator size={28} />}
                 <Pressable onPress={handleSelectAll} style={{ padding: 5 }}>
                   <CheckCheck
                     size={22}
@@ -490,35 +457,21 @@ const Home = () => {
                   paddingRight: Platform.OS === "web" ? 20 : 5,
                 }}
               >
-                {isSyncing && <ActivityIndicator color={colors.text} />}
-                <RectButton
-                  style={{ borderRadius: 100 }}
-                  onPress={async () => {
-                    Haptics.selectionAsync();
-                    router.navigate("/(khata)");
-                  }}
-                >
-                  <NotepadText size={24} color={colors.text} />
-                </RectButton>
+                {isSyncing && <LoadingIndicator size={28} />}
                 <RectButton onPress={onShowAllCategories}>
                   <Brackets size={24} color={colors.text} />
                 </RectButton>
-                {!showSearch && (
-                  <RectButton onPress={onSearch}>
-                    <Search size={24} color={colors.text} />
-                  </RectButton>
-                )}
               </View>
             ),
         }}
       />
       <View style={{ flex: 1 }}>
-        {chips}
-
-        <View style={{ flex: 1 }}>
-          {filterData.length === 0 ? (
-            renderEmptyState()
-          ) : Platform.OS !== "web" ? (
+        {Platform.OS !== "web" ? (
+          <PullToRefresh
+            refreshing={isSyncing}
+            onRefresh={refresh}
+            topInset={headerInset}
+          >
             <FlashList
               // @ts-ignore
               ref={ListRef}
@@ -527,38 +480,40 @@ const Home = () => {
               data={filterData}
               renderItem={renderProduct}
               keyExtractor={(item) => item.id}
+              ListHeaderComponent={listHeader}
+              ListEmptyComponent={renderEmptyState}
               estimatedItemSize={280}
               extraData={isEditingMode ? selectedIds : undefined}
               scrollEventThrottle={16}
               keyboardShouldPersistTaps="handled"
               automaticallyAdjustKeyboardInsets
               optimizeItemArrangement
-              refreshControl={
-                <RefreshControl
-                  refreshing={isSyncing}
-                  onRefresh={refresh}
-                  tintColor={colors.text}
-                />
-              }
+              scrollIndicatorInsets={{ top: headerInset }}
               contentContainerStyle={{
-                paddingBottom: 150,
-                paddingTop: 10,
+                paddingTop: headerInset,
+                paddingBottom: dockHeight + 24,
               }}
             />
-          ) : (
-            <ScrollView
-              ref={ScrollViewRef}
-              scrollEventThrottle={16}
-              decelerationRate="fast"
-            >
+          </PullToRefresh>
+        ) : (
+          <ScrollView
+            ref={ScrollViewRef}
+            scrollEventThrottle={16}
+            decelerationRate="fast"
+            contentContainerStyle={{ paddingBottom: dockHeight + 24 }}
+          >
+            {listHeader}
+            {filterData.length === 0 ? (
+              renderEmptyState()
+            ) : (
               <VStack className="flex-wrap flex-row">
                 {filterData.map((item, index) =>
                   renderProduct({ item, index }),
                 )}
               </VStack>
-            </ScrollView>
-          )}
-        </View>
+            )}
+          </ScrollView>
+        )}
 
         {Platform.OS !== "web" && (
           <LinearGradient
@@ -569,20 +524,11 @@ const Home = () => {
               left: 0,
               right: 0,
               bottom: 0,
-              height: 150,
+              height: dockHeight + 24,
             }}
           />
         )}
       </View>
-      {Platform.OS !== "ios" && !isEditingMode && (
-        <FabButton icon={Plus} onPress={onPressFab} />
-      )}
-      {!isEditingMode && (
-        <Stack.Toolbar placement="bottom">
-          <Stack.Toolbar.Spacer />
-          <Stack.Toolbar.Button icon="plus" onPress={onPressFab} />
-        </Stack.Toolbar>
-      )}
     </>
   );
 };

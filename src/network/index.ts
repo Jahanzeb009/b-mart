@@ -5,7 +5,7 @@ import {
   ProductTypes,
   ProductUpdateTypes,
 } from "../types";
-import { supabase } from "./supabase";
+import { ensureSession, supabase } from "./supabase";
 import { STORAGE, TABLES } from "./contants";
 import { Alert } from "react-native";
 import { decode } from "base64-arraybuffer";
@@ -49,8 +49,14 @@ export const createCategory = async (categoryName: string) => {
 
 const getCategories = async (): Promise<ProductCategoryTypes[]> => {
   try {
-    const { data } = await supabase.from(TABLES.categories).select("*");
-    return data as ProductCategoryTypes[];
+    const session = await ensureSession(true);
+    if (!session) return [];
+    const { data, error } = await supabase.from(TABLES.categories).select("*");
+    if (error) {
+      ErrorLog("Error fetching categories", error);
+      return [];
+    }
+    return (data ?? []) as ProductCategoryTypes[];
   } catch (error) {
     ErrorLog("Error fetching categories", error);
     return [];

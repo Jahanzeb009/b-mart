@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { supabase } from "../network/supabase";
+import { ensureSession, supabase } from "../network/supabase";
 
 type Row = {
   id: string;
@@ -28,6 +28,8 @@ export function useRealtimeTable<T extends Row>({
   const [lastSyncAt, setLastSyncAt] = useState<string | null>(null);
   const [isHydrated, setIsHydrated] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
+  const [channelEpoch, setChannelEpoch] = useState(0);
+  const [sessionReady, setSessionReady] = useState(false);
 
   const dataRef = useRef<T[]>([]);
   const tsRef = useRef<string | null>(null);
@@ -89,6 +91,8 @@ export function useRealtimeTable<T extends Row>({
 
   const fetchSingleRow = useCallback(
     async (id: string) => {
+      const session = await ensureSession();
+      if (!session) return;
       const { data: row, error } = await supabase
         .from(table)
         .select(selectQuery)
@@ -103,6 +107,8 @@ export function useRealtimeTable<T extends Row>({
   const deltaSync = useCallback(async () => {
     setIsSyncing(true);
     try {
+      const session = await ensureSession();
+      if (!session) return;
       let q = supabase.from(table).select(selectQuery);
       if (tsRef.current) q = q.gt("updated_at", tsRef.current);
       const { data: rows, error } = await q;
@@ -119,6 +125,8 @@ export function useRealtimeTable<T extends Row>({
   const reconcile = useCallback(async () => {
     setIsSyncing(true);
     try {
+      const session = await ensureSession();
+      if (!session) return;
       const { data: idRows, error } = await supabase
         .from(table)
         .select("id, updated_at");
@@ -195,23 +203,66 @@ export function useRealtimeTable<T extends Row>({
   }, [storageKey, tsKey]);
 
   useEffect(() => {
-    if (!isHydrated) return;
-    // Reconcile on cold start so we also catch rows deleted while the app was closed.
-    reconcile();
-  }, [isHydrated, reconcile]);
+    let cancelled = false;
+    void ensureSession(true).then((session) => {
+      if (!cancelled) setSessionReady(!!session);
+    });
+    const { data: listener } = supabase.auth.onAuthStateChange(
+      (event, session) => {
+        if (event === "SIGNED_OUT") {
+          setSessionReady(false);
+          return;
+        }
+        if (event === "SIGNED_IN" || event === "TOKEN_REFRESHED") {
+          setSessionReady(!!session);
+          if (event === "TOKEN_REFRESHED") setChannelEpoch((n) => n + 1);
+        }
+      },
+    );
+    return () => {
+      cancelled = true;
+      listener.subscription.unsubscribe();
+    };
+  }, []);
 
-  // Sync on app foreground
+  useEffect(() => {
+    if (!isHydrated || !sessionReady) return;
+    // Reconcile on cold start so we also catch rows deleted while the app was closed.
+    // Wait for a live session first: an unauthenticated reconcile sees zero
+    // rows under RLS and would persist that as "everything was deleted".
+    reconcile();
+  }, [isHydrated, sessionReady, reconcile]);
+
+  // Sync on app foreground after refreshing the access token.
   useEffect(() => {
     const sub = AppState.addEventListener("change", (s) => {
-      if (s === "active" && isHydrated) deltaSync();
+      if (s !== "active" || !isHydrated) return;
+      void (async () => {
+        const session = await ensureSession(true);
+        setSessionReady(!!session);
+        if (!session) return;
+        setChannelEpoch((n) => n + 1);
+        deltaSync();
+      })();
     });
     return () => sub.remove();
   }, [isHydrated, deltaSync]);
 
-  // Realtime subscription
+  const fetchSingleRowRef = useRef(fetchSingleRow);
+  fetchSingleRowRef.current = fetchSingleRow;
+  const removeRowsRef = useRef(removeRows);
+  removeRowsRef.current = removeRows;
+
+  // Realtime subscription. channelEpoch forces a resubscribe after resume so
+  // the socket is opened with the refreshed JWT.
+  // Channel names include the epoch: supabase.channel(name) returns an already
+  // subscribed instance if the name matches, and .on() then throws.
   useEffect(() => {
+    if (!sessionReady) return;
+
+    const channelName = `rt:${table}:${channelEpoch}`;
     const channel = supabase
-      .channel(`rt:${table}`)
+      .channel(channelName)
       .on(
         // @ts-ignore - postgres_changes is a valid event for supabase realtime
         "postgres_changes",
@@ -220,10 +271,10 @@ export function useRealtimeTable<T extends Row>({
           console.log(`[realtime:${table}] event`, payload.eventType, payload);
           if (payload.eventType === "DELETE") {
             const id = payload.old?.id;
-            if (id) removeRows([id]);
+            if (id) removeRowsRef.current([id]);
           } else {
             const id = payload.new?.id;
-            if (id) fetchSingleRow(id);
+            if (id) fetchSingleRowRef.current(id);
           }
         },
       )
@@ -235,9 +286,9 @@ export function useRealtimeTable<T extends Row>({
         );
       });
     return () => {
-      supabase.removeChannel(channel);
+      void supabase.removeChannel(channel);
     };
-  }, [table, fetchSingleRow, removeRows]);
+  }, [table, sessionReady, channelEpoch]);
 
   return {
     data,

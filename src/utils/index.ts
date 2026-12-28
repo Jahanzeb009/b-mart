@@ -8,7 +8,10 @@ const currencyFormatter = new Intl.NumberFormat("en-US", {
   maximumFractionDigits: 2,
 });
 
-export const formatCurrency = (number: number) => {
+export const formatCurrency = (number: number, hideCurrency?: boolean) => {
+  if (hideCurrency) {
+    return currencyFormatter.format(+number).split(/\s/)[1]; // Remove the currency symbol and return only the number
+  }  
   return currencyFormatter.format(+number);
 };
 

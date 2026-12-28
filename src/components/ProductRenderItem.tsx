@@ -1,7 +1,7 @@
 import { ProductCategoryTypes, ProductTypes } from "@types";
 import { formatCurrency } from "@utils";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import { useTheme } from "@react-navigation/native";
+import { useTheme } from "@src/theme";
 import { router } from "expo-router";
 import { memo, useCallback } from "react";
 import * as Haptics from "expo-haptics";
@@ -27,7 +27,7 @@ export const ProductRenderItem = memo(
     isEditingMode,
     onPress,
     isSelected,
-    categories,
+    categories = [],
   }: {
     item: ProductTypes;
     index: number;
@@ -35,7 +35,7 @@ export const ProductRenderItem = memo(
     onLongPress: (item: ProductTypes) => void;
     onPress: (id: string) => void;
     isSelected: boolean;
-    categories: ProductCategoryTypes[];
+    categories?: ProductCategoryTypes[];
   }) => {
     const { dark, colors } = useTheme();
 
@@ -43,7 +43,7 @@ export const ProductRenderItem = memo(
     const mrp = +item.mrp;
     const margin = Math.abs(mrp - invoice);
     const marginPercent = getMarginPercent(invoice, mrp);
-    const category = categories.find((c) => c.id === item.category_id);
+    const category = categories?.find((c) => c.id === item.category_id);
 
     const handlePress = useCallback(() => {
       if (isEditingMode) {

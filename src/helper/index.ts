@@ -1,15 +1,21 @@
+import { formatAmount, parseKhata } from "./khataCalc";
+
+export * from "./khataCalc";
+
 /**
- * It will extract the numbers from a multiline string and return the sum of all numbers
+ * It will extract the amounts from a multiline string and return the sum.
+ *
+ * Lines containing a `*` are evaluated as expressions (`soap *2x50` -> 100);
+ * lines without one keep the original behaviour of summing standalone numeric
+ * tokens, skipping values fused with a unit (2kg, 10longbar, etc.).
  * @param value Multiline string with numbers
  * @param cb Callback with sum of numbers
  */
 export const calculateTotal = (value: string, cb?: (value: string) => void) => {
-    // only sum standalone numeric tokens, skip values fused with a unit (2kg, 10longbar, etc.)
-    const numbers = value.split(/\s+/).filter((t) => /^\d+$/.test(t));
-    const sum = numbers.reduce((acc, num) => acc + parseInt(num), 0);
+    const sum = formatAmount(parseKhata(value).total);
     if (cb) {
-        cb(String(sum))
+        cb(sum)
     } else {
-        return String(sum)
+        return sum
     }
 }

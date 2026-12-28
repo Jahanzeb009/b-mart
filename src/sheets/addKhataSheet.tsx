@@ -1,68 +1,82 @@
-import { useTheme } from "@react-navigation/native";
-import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Alert, TouchableOpacity, View } from "react-native";
-import ActionSheet, {
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  Alert,
+  FlatList,
+  Pressable,
   ScrollView,
-  SheetManager,
-  SheetProps,
-} from "react-native-actions-sheet";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+  ScrollViewInstance,
+  TextInputInstance,
+  useWindowDimensions,
+  View,
+} from "react-native";
+import { FileText, User } from "lucide-react-native";
+import { useTheme } from "@src/theme";
 import { Heading } from "../components/ui/heading";
 import { VStack } from "../components/ui/vstack";
-import CustomInput from "../components/CustomInput";
-import { Banknote, FileText, User } from "lucide-react-native";
-import { calculateTotal } from "../helper";
 import { HStack } from "../components/ui/hstack";
-import { Button, ButtonText } from "../components/ui/button";
+import { Text } from "../components/ui/text";
+import CustomInput from "../components/CustomInput";
+import CustomButton from "../components/CustomButton";
+import CalcGhostText, { CALC_FONT } from "../components/Khata/CalcGhostText";
+import { formatAmount, parseKhata } from "../helper";
 import { sendKhataPush } from "../network/push";
 import { createKhata, updateKhata } from "../network";
-import {
-  KeyboardAwareScrollView,
-  KeyboardToolbar,
-} from "react-native-keyboard-controller";
-import { supabase } from "../network/supabase";
-import type { User as TUser } from "@supabase/supabase-js";
-import { Text } from "../components/ui/text";
+import { ensureSession } from "../network/supabase";
+import { formatCurrency } from "../utils";
+import type { SheetProps } from "./SheetManager";
+import { AUTO_FOCUS_ON_OPEN, focusOnOpen } from "./focusOnOpen";
 
-const AddKhataSheet = (props: SheetProps<"add-khata-sheet">) => {
+/**
+ * Share of the screen the fields may take before they scroll. Leaves room for
+ * the title, the buttons and the keyboard, so Save is always reachable.
+ */
+const MAX_FIELDS_HEIGHT = 0.36;
+
+const AddKhataSheet = ({
+  isOpen,
+  payload,
+  close,
+}: SheetProps<"add-khata-sheet">) => {
   const { colors } = useTheme();
+  const { height: windowHeight } = useWindowDimensions();
 
-  const uniqueCustNames = props.payload?.uniqueCustNames ?? [];
-  const editingItem = props.payload?.item;
+  const { uniqueCustNames, item: editingItem } = payload;
   const isEditMode = !!editingItem;
 
-  const [user, setUser] = useState<TUser | null>(null);
-
   const [isCustInputFocused, setIsCustInputFocused] = useState(false);
-
-  useEffect(() => {
-    supabase.auth.getUser().then(({ data }) => {
-      setUser(data.user ?? null);
-    });
-  }, []);
-
   const [isSaving, setIsSaving] = useState(false);
   const [userInput, setUserInput] = useState({
-    cust_name: "",
-    description: "",
+    cust_name: editingItem?.cust_name ?? "",
+    description: editingItem?.description ?? "",
   });
 
-  const [totalAmount, setTotalAmount] = useState("0");
+  const breakdown = useMemo(
+    () => parseKhata(userInput.description),
+    [userInput.description],
+  );
+  const totalAmount = formatAmount(breakdown.total);
 
   const inputRefs = useRef<Record<string, any>>({});
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const caretAtEnd = useRef(false);
+  const contentHeight = useRef(0);
 
-  const getRef = (name: string) => (ref: any) => {
+  const setInputRef = (name: string) => (ref: TextInputInstance) => {
     inputRefs.current[name] = ref;
   };
-  const inset = useSafeAreaInsets();
 
-  const resetForm = () => {
-    setUserInput({
-      cust_name: "",
-      description: "",
-    });
-    setTotalAmount("0");
-  };
+  useLayoutEffect(() => {
+    if (AUTO_FOCUS_ON_OPEN || !isOpen) return;
+    return focusOnOpen(
+      () => inputRefs.current[isEditMode ? "cust_desc" : "cust_name"],
+    );
+  }, [isOpen, isEditMode]);
+
+  const suggestions = isCustInputFocused
+    ? uniqueCustNames.filter((n) =>
+        n.toLowerCase().includes(userInput.cust_name.toLowerCase()),
+      )
+    : [];
 
   const handleSave = async () => {
     const { cust_name, description } = userInput;
@@ -71,46 +85,38 @@ const AddKhataSheet = (props: SheetProps<"add-khata-sheet">) => {
 
     setIsSaving(true);
     try {
-      if (isEditMode && editingItem) {
-        if (!user?.id) {
-          Alert.alert(
-            "Authentication Error!",
-            "Session expired, Please login again!",
-          );
-          return;
-        }
+      const session = await ensureSession();
+      const userId = session?.user?.id;
+      if (!userId) {
+        Alert.alert(
+          "Authentication Error!",
+          "Session expired, Please login again!",
+        );
+        return;
+      }
 
+      if (isEditMode && editingItem) {
         const result = await updateKhata({
           id: editingItem.id,
           cust_name: cust_name.trim(),
           description: description.trim(),
-          updated_by: user.id,
+          updated_by: userId,
         });
         if (result) {
-          resetForm();
-          SheetManager.hide("add-khata-sheet");
+          close();
         }
       } else {
-        if (!user?.id) {
-          Alert.alert(
-            "Authentication Error!",
-            "Session expired, Please login again!",
-          );
-          return;
-        }
-
         const result = await createKhata({
           cust_name: cust_name.trim(),
           description: description.trim(),
-          created_by: user.id,
+          created_by: userId,
         });
         if (result) {
           sendKhataPush({
             cust_name: result.cust_name,
             description: result.description,
           });
-          resetForm();
-          SheetManager.hide("add-khata-sheet");
+          close();
         }
       }
     } catch (e) {
@@ -124,74 +130,43 @@ const AddKhataSheet = (props: SheetProps<"add-khata-sheet">) => {
     setUserInput((pre) => ({ ...pre, [key]: value }));
   };
 
-  const onClose = () => {
-    SheetManager.hide("add-khata-sheet");
-  };
-
   return (
-    <ActionSheet
-      gestureEnabled
-      id={props.sheetId}
-      keyboardHandlerEnabled={false}
-      containerStyle={{
-        backgroundColor: colors.background,
-        // minHeight: "70%",
-        paddingBottom: inset.bottom,
-        paddingHorizontal: 15,
-        paddingTop: 15,
-        borderTopRightRadius: 30,
-        borderTopLeftRadius: 30,
-        // width: Platform.OS === "web" ? 500 : undefined,
-      }}
-      indicatorStyle={{ backgroundColor: colors.border }}
-      onClose={resetForm}
-      onOpen={() => {
-        if (editingItem) {
-          setUserInput({
-            cust_name: editingItem.cust_name ?? "",
-            description: editingItem.description ?? "",
-          });
-          calculateTotal(editingItem.description ?? "", (sum) => {
-            setTotalAmount(sum);
-          });
-          setTimeout(() => {
-            inputRefs.current.cust_desc?.focus();
-          }, 100);
-        } else {
-          setTimeout(() => {
-            inputRefs.current.cust_name?.focus();
-          }, 100);
-        }
-      }}
-    >
-      <KeyboardAwareScrollView
-        bottomOffset={15}
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-      >
-        <Heading
-          size="lg"
-          className="text-typography-950"
-          style={{ color: colors.text }}
-        >
+    <View style={{ paddingHorizontal: 15, paddingBottom: 12 }}>
+      <HStack className="justify-between items-center">
+        <Heading size="xl" style={{ color: colors.text }}>
           {isEditMode ? "Update Khata Entry" : "New Khata Entry"}
         </Heading>
+        <Heading
+          size="2xl"
+          style={{
+            color: colors.primary,
+            opacity: +totalAmount !== 0 ? 1 : 0,
+          }}
+        >
+          {formatCurrency(+totalAmount, true)}
+        </Heading>
+      </HStack>
 
-        <VStack className="gap-5 mt-5">
-          {/* Customer Name */}
-          {/* <View> */}
+      <ScrollView
+        ref={scrollRef}
+        nestedScrollEnabled
+        style={{ maxHeight: windowHeight * MAX_FIELDS_HEIGHT, marginTop: 12 }}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        // Keep the line being typed visible as the description grows.
+        onContentSizeChange={(_, height) => {
+          if (height > contentHeight.current && caretAtEnd.current) {
+            scrollRef.current?.scrollToEnd({ animated: true });
+          }
+          contentHeight.current = height;
+        }}
+      >
+        <VStack className="gap-2">
           <CustomInput
-            ref={getRef("cust_name")}
+            // @ts-ignore CustomInput types `ref` as the instance itself
+            ref={setInputRef("cust_name")}
+            autoFocus={AUTO_FOCUS_ON_OPEN && !isEditMode}
             label="Customer Name"
-            // suggestions={uniqueCustNames.filter((n) =>
-            //   n.toLowerCase().includes(userInput.cust_name.toLowerCase()),
-            // )}
-            // onPressSuggestion={(sugg) => {
-            //   setUserInput((prev) => ({
-            //     ...prev,
-            //     cust_name: sugg,
-            //   }));
-            // }}
             onFocus={() => setIsCustInputFocused(true)}
             onBlur={() => setIsCustInputFocused(false)}
             placeholder="Enter customer name"
@@ -199,168 +174,87 @@ const AddKhataSheet = (props: SheetProps<"add-khata-sheet">) => {
             leftIcon={<User color={colors.text} />}
             onChangeText={handleUserInput("cust_name")}
             returnKeyType="next"
-            onSubmitEditing={() => {
-              inputRefs.current?.cust_desc?.focus();
-            }}
+            submitBehavior="submit"
+            onSubmitEditing={() => inputRefs.current.cust_desc?.focus()}
           />
-          {/* {userInput.cust_name.trim().length > 0 &&
-              uniqueCustNames.some((n) =>
-                n.toLowerCase().includes(userInput.cust_name.toLowerCase()),
-              ) && (
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  keyboardShouldPersistTaps="handled"
-                  contentContainerStyle={{
-                    paddingVertical: 8,
-                    alignItems: "center",
+
+          {suggestions.length > 0 && (
+            <FlatList
+              horizontal
+              data={suggestions}
+              keyExtractor={(name) => name}
+              showsHorizontalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+              contentContainerStyle={{ gap: 6 }}
+              renderItem={({ item: name }) => (
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => handleUserInput("cust_name")(name)}
+                  // NativeWind drops function styles, so press feedback is a class.
+                  className="active:opacity-60"
+                  style={{
+                    paddingHorizontal: 12,
+                    paddingVertical: 6,
+                    borderRadius: 100,
+                    backgroundColor: colors.card,
+                    borderWidth: 1,
+                    borderColor: colors.border,
                   }}
                 >
-                  {uniqueCustNames
-                    .filter((n) =>
-                      n
-                        .toLowerCase()
-                        .includes(userInput.cust_name.toLowerCase()),
-                    )
-                    .map((n, i) => (
-                      <TouchableOpacity
-                        key={i}
-                        onPress={() => {
-                          setUserInput((prev) => ({
-                            ...prev,
-                            cust_name: n,
-                          }));
-                        }}
-                        style={{
-                          paddingHorizontal: 12,
-                          paddingVertical: 6,
-                          marginRight: 8,
-                          borderRadius: 16,
-                          backgroundColor: colors.card,
-                          borderWidth: 1,
-                          borderColor: colors.border,
-                        }}
-                      >
-                        <Text style={{ color: colors.text }}>{n}</Text>
-                      </TouchableOpacity>
-                    ))}
-                </ScrollView>
-              )} */}
-          {/* </View> */}
+                  <Text style={{ color: colors.text }}>{name}</Text>
+                </Pressable>
+              )}
+            />
+          )}
 
-          {/* Total Amount */}
           <CustomInput
-            label="Total Amount"
-            placeholder="0"
-            value={totalAmount}
-            editable={false}
-            leftIcon={<Banknote color={colors.text} />}
-          />
-
-          {/* Description */}
-          <CustomInput
-            ref={getRef("cust_desc")}
+            // @ts-ignore CustomInput types `ref` as the instance itself
+            ref={setInputRef("cust_desc")}
+            autoFocus={AUTO_FOCUS_ON_OPEN && isEditMode}
             label="Description"
             multiline
+            scrollEnabled={false}
+            allowFontScaling={false}
             textAlignVertical="top"
-            style={{ minHeight: 100 }}
+            style={{ minHeight: 100, ...CALC_FONT }}
             containerStyle={{ alignItems: "flex-start" }}
-            placeholder="Items, notes, or details..."
+            placeholder={
+              "Items, notes, or details...\nuse * to calculate, e.g. soap *2x50"
+            }
             value={userInput.description}
+            overlay={<CalcGhostText lines={breakdown.lines} />}
             leftIcon={
               <FileText color={colors.text} style={{ marginTop: 15 }} />
             }
-            onChangeText={(value) => {
-              handleUserInput("description")(value);
-              calculateTotal(value, (sum) => {
-                setTotalAmount(sum);
-              });
+            onChangeText={handleUserInput("description")}
+            onBlur={() => {
+              caretAtEnd.current = false;
+            }}
+            onSelectionChange={({ nativeEvent: { selection } }) => {
+              caretAtEnd.current =
+                selection.end >= userInput.description.length;
             }}
           />
         </VStack>
+      </ScrollView>
 
-        {/* footer button */}
-        <HStack className="justify-end gap-3 mt-6">
-          <Button
-            variant="outline"
-            action="secondary"
-            onPress={onClose}
-            size="md"
-            className="rounded-lg"
-            style={{ borderColor: colors.border }}
-          >
-            <ButtonText style={{ color: colors.text }}>Cancel</ButtonText>
-          </Button>
-          <Button
-            action="primary"
-            onPress={handleSave}
-            isDisabled={
-              !userInput.cust_name.trim() ||
-              !userInput.description.trim() ||
-              isSaving
-            }
-            size="md"
-            className="rounded-lg"
-            style={{ backgroundColor: colors.primary }}
-          >
-            {isSaving ? (
-              <ActivityIndicator color="#fff" size="small" />
-            ) : (
-              <ButtonText style={{ color: "white" }}>
-                {isEditMode ? "Update Entry" : "Save Entry"}
-              </ButtonText>
-            )}
-          </Button>
-        </HStack>
-      </KeyboardAwareScrollView>
-      {isCustInputFocused && (
-        <KeyboardToolbar>
-          <KeyboardToolbar.Content style={{
-            borderRadius: 100
-          }}>
-            <ScrollView
-              horizontal
-              keyboardShouldPersistTaps="handled"
-              style={{                borderRadius: 100,
-}}
-              contentContainerStyle={{
-                gap: 5,
-                backgroundColor: colors.background,
-              }}
-            >
-              {uniqueCustNames
-                .filter((n) =>
-                  n.toLowerCase().includes(userInput.cust_name.toLowerCase()),
-                )
-                .map((n, i) => (
-                  <TouchableOpacity
-                    key={i}
-                    onPress={() => {
-                      setUserInput((prev) => ({
-                        ...prev,
-                        cust_name: n,
-                      }));
-                    }}
-                    style={{
-                      paddingHorizontal: 12,
-                      paddingVertical: 6,
-                      alignItems: "center",
-                      justifyContent: "center",
-                      // marginRight: 8,
-                      borderRadius: 100,
-                      backgroundColor: colors.card,
-                      borderWidth: 1,
-                      borderColor: colors.border,
-                    }}
-                  >
-                    <Text style={{ color: colors.text }}>{n}</Text>
-                  </TouchableOpacity>
-                ))}
-            </ScrollView>
-          </KeyboardToolbar.Content>
-        </KeyboardToolbar>
-      )}
-    </ActionSheet>
+      <HStack className="justify-end gap-3 mt-3">
+        <CustomButton
+          label="Cancel"
+          variant="outline"
+          onPress={() => close()}
+          textStyle={{ color: colors.text }}
+        />
+        <CustomButton
+          label={isEditMode ? "Update Entry" : "Save Entry"}
+          onPress={handleSave}
+          loading={isSaving}
+          disabled={
+            !userInput.cust_name.trim() || !userInput.description.trim()
+          }
+        />
+      </HStack>
+    </View>
   );
 };
 

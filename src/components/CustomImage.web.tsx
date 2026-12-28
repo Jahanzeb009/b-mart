@@ -1,11 +1,11 @@
 import {
   View,
-  ActivityIndicator,
   StyleSheet,
   DimensionValue,
 } from "react-native";
 import React, { useState } from "react";
-import { useTheme } from "@react-navigation/native";
+import { useTheme } from "@src/theme";
+import { ImageLoader } from "@components/ImageLoader";
 import { Image, ImageContentFit } from "expo-image";
 const CustomImage = ({
   width,
@@ -56,9 +56,7 @@ const CustomImage = ({
         contentFit={resizeMode}
         alt="image-view"
       />
-      {isLoadingImage && (
-        <ActivityIndicator style={StyleSheet.absoluteFillObject} />
-      )}
+      {isLoadingImage && <ImageLoader />}
     </View>
   );
 };

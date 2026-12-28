@@ -1,6 +1,7 @@
-import { useTheme } from "@react-navigation/native";
 import { Stack } from "expo-router";
-import { ActivityIndicator, Platform, View } from "react-native";
+import { Platform, View } from "react-native";
+import { FONT, useTheme } from "@src/theme";
+import LoadingIndicator from "../components/LoadingIndicator";
 
 export const StackNavigator = ({
   isDark,
@@ -17,7 +18,7 @@ export const StackNavigator = ({
         className="flex-1 justify-center items-center"
         style={{ backgroundColor: colors.background }}
       >
-        <ActivityIndicator size={"large"} />
+        <LoadingIndicator />
       </View>
     );
   }
@@ -30,28 +31,23 @@ export const StackNavigator = ({
             }
           : {}),
         headerBackTitle: "Back",
+        headerTitleStyle: {
+          fontFamily: FONT.semibold,
+        },
+        animation: "fade_from_bottom",
+        animationDuration: 280,
       }}
     >
-      <Stack.Screen
-        name="(product)/index"
-        options={{
-          title: "B Mart",
-          headerShadowVisible: false,
-
-          headerTitleAlign: "center",
-        }}
-      />
+      <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       <Stack.Screen name="(product)/add" />
       <Stack.Screen
         name="(product)/details"
         options={{
-          headerTransparent:  Platform.OS !== "web",
+          headerTransparent: Platform.OS !== "web",
           title: "Product Details",
         }}
       />
-      <Stack.Screen name="(khata)/index" />
       <Stack.Screen name="login" options={{ headerShown: false }} />
-      <Stack.Screen name="profile" />
     </Stack>
   );
 };

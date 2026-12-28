@@ -1,5 +1,5 @@
 import { ProductCategoryTypes } from "@types";
-import { useTheme } from "@react-navigation/native";
+import { useTheme } from "@src/theme";
 import { forwardRef, useMemo } from "react";
 import { FlatList } from "react-native";
 import { RectButton } from "react-native-gesture-handler";
@@ -20,7 +20,7 @@ export const ChipsContainer = forwardRef<
   const { dark, colors } = useTheme();
 
   const sortedCategories = useMemo(() => {
-    const filtered = categories.filter((c) => c.name !== "all");
+    const filtered = categories?.filter((c) => c.name !== "all") ?? [];
     return [ALL_CATEGORY, ...filtered];
   }, [categories]);
 
@@ -52,9 +52,9 @@ export const ChipsContainer = forwardRef<
               style={{
                 backgroundColor: isSelected
                   ? colors.primary
-                  : colors.border,
+                  : colors.card,
                 borderWidth: 1,
-                borderColor: isSelected ? colors.primary : "transparent",
+                borderColor: isSelected ? colors.primary :colors.border,
               }}
             >
               <Text

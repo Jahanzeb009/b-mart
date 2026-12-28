@@ -1,16 +1,15 @@
 import {
-  ActivityIndicator,
   Alert,
   Platform,
   Pressable,
   StyleSheet,
-  TextInput,
+  TextInputInstance,
   TouchableOpacity,
   View,
 } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 import { useEffect, useRef, useState } from "react";
-import { useTheme } from "@react-navigation/native";
+import { useTheme } from "@src/theme";
 import {
   addCategory,
   saveProduct,
@@ -20,36 +19,36 @@ import {
 import { ProductCategoryTypes, ProductTypes } from "@types";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { selectionAsync } from "expo-haptics";
-import { MenuComponentRef } from "@react-native-menu/menu";
-import { SheetManager } from "react-native-actions-sheet";
-import CustomInput from "@components/CustomInput";
+import { SheetManager } from "@/src/sheets";
+import CustomInput from "@components/CustomInput"; import LoadingIndicator from "@components/LoadingIndicator";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import MenuItem from "@components/CustomMenu";
 import CustomAlert from "@components/CustomAlert";
-import { ButtonText } from "@components/ui/button";
 import { VStack } from "@components/ui/vstack";
 import { Image } from "@components/ui/image";
 import { Box } from "@components/ui/box";
 import { Icon } from "@components/ui/icon";
+import { Icon as NIcon } from "@expo/ui";
 import { Camera, Save } from "lucide-react-native";
 import { Text } from "@components/ui/text";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useHeaderInset } from "@src/hooks/useHeaderInset";
 import * as Crypto from "expo-crypto";
+import CustomImage from "@/src/components/CustomImage";
+import { MenuAction, NativeActionEvent } from "@expo/ui/community/menu";
+import CustomButton from "@/src/components/CustomButton";
 
 const AddProductScreen = () => {
   const { colors } = useTheme();
 
-  const inputRefs = useRef<Record<string, TextInput | null>>({});
+  const inputRefs = useRef<Record<string, TextInputInstance | null>>({});
   const inset = useSafeAreaInsets();
+  const headerInset = useHeaderInset();
 
-  const getRef = (name: string) => (ref: TextInput | null) => {
+  const getRef = (name: string) => (ref: TextInputInstance | null) => {
     inputRefs.current[name] = ref;
   };
-
-  const menuRef = useRef<MenuComponentRef>(null);
-  const fileNameRef = useRef(`images/products/${Date.now()}.jpg`);
-  // const storageRef = ref(storage, fileNameRef.current);
 
   const params = useLocalSearchParams() as unknown as ProductTypes & {
     isEditing: boolean;
@@ -299,7 +298,9 @@ const AddProductScreen = () => {
     inputRefs.current?.product_name?.focus();
   };
 
-  const onImageSelect = async (val: string) => {
+  const onImageSelect = async ({
+    nativeEvent: { event: val },
+  }: NativeActionEvent) => {
     try {
       if (val === "take_photo") {
         await ImagePicker.requestCameraPermissionsAsync();
@@ -343,16 +344,6 @@ const AddProductScreen = () => {
           }));
         }
       }
-      //  else {
-      //   const preUploadedImage = await SheetManager.show(
-      //     "uploaded-images-sheet"
-      //   );
-      //   if (preUploadedImage)
-      //     setProductInfo((pre) => ({
-      //       ...pre,
-      //       image: preUploadedImage,
-      //     }));
-      // }
     } catch (e) {
       console.log({ e });
     }
@@ -371,7 +362,9 @@ const AddProductScreen = () => {
     }));
   };
 
-  const onAttachmentSelect = async (val: string) => {
+  const onAttachmentSelect = async ({
+    nativeEvent: { event: val },
+  }: NativeActionEvent) => {
     try {
       if (val === "take_photo") {
         await ImagePicker.requestCameraPermissionsAsync();
@@ -428,36 +421,27 @@ const AddProductScreen = () => {
           }));
         }
       }
-      //  else {
-      //   const preUploadedImage = await SheetManager.show(
-      //     "uploaded-images-sheet"
-      //   );
-      //   if (preUploadedImage)
-      //     setProductInfo((pre) => ({
-      //       ...pre,
-      //       image: preUploadedImage,
-      //     }));
-      // }
     } catch (e) {
       console.log({ e });
     }
   };
 
-  const MenuData = [
+  const MenuData: MenuAction[] = [
     {
       title: "add new",
       id: "add",
       imageColor: colors.primary,
-
-      image: Platform.select({
-        android: "ic_menu_add",
+      image: NIcon.select({
         ios: "plus",
+        android: import("@expo/material-symbols/add.xml"),
       }),
     },
     ...categories.map((cat) => ({ title: cat.name, id: cat.id })),
   ];
 
-  const onMenuSelect = async (value: string) => {
+  const onMenuSelect = async ({
+    nativeEvent: { event: value },
+  }: NativeActionEvent) => {
     if (value === "add") {
       const val = await SheetManager.show("add-category-sheet");
       if (val) {
@@ -508,7 +492,7 @@ const AddProductScreen = () => {
                 }}
               >
                 {isLoading ? (
-                  <ActivityIndicator color={colors.text} />
+                  <LoadingIndicator size={28} />
                 ) : (
                   <Pressable
                     onPress={
@@ -526,12 +510,13 @@ const AddProductScreen = () => {
       <KeyboardAwareScrollView
         keyboardShouldPersistTaps="handled"
         bottomOffset={15}
+        scrollIndicatorInsets={{ top: headerInset }}
         contentContainerStyle={StyleSheet.flatten([
           styles.container,
           {
             backgroundColor: colors.background,
             gap: 15,
-            paddingTop: 30,
+            paddingTop: headerInset + 30,
             paddingBottom: inset.bottom + 30,
           },
         ])}
@@ -540,18 +525,19 @@ const AddProductScreen = () => {
           <Box className="self-center">
             <MenuItem
               title="Select Image Source"
-              data={selectImageMenuData(colors)}
-              onValueSelect={onImageSelect}
+              actions={selectImageMenuData(colors)}
+              onPressAction={onImageSelect}
             >
               {productInfo?.image ? (
-                <Image
+                <CustomImage
+                  // @ts-ignore
                   source={{
                     uri: productInfo.image,
                   }}
-                  className={`mb-6 h-[300px] w-[300px] rounded-sm`}
+                  className={`mb-6 h-[200px] w-[200px] items-center justify-center rounded-lg`}
                   alt="image"
                   resizeMode="cover"
-                  onError={(e) => console.log(e)}
+                  // onError={(e) => console.log(e)}
                   style={{
                     width: 150,
                     aspectRatio: 1,
@@ -561,9 +547,10 @@ const AddProductScreen = () => {
                 />
               ) : (
                 <Box
-                  className={`mb-6 h-[200px] w-[200px] items-center justify-center rounded-lg`}
+                  className={`mb-6 border h-[200px] w-[200px] items-center justify-center rounded-lg`}
                   style={{
                     backgroundColor: colors.card,
+                    borderColor: colors.border,
                   }}
                 >
                   {/* @ts-ignore */}
@@ -594,8 +581,10 @@ const AddProductScreen = () => {
                 label={"Invoice"}
                 placeholder="Invoice"
                 keyboardType="numeric"
-                leftIcon={
-                  <Text style={{ color: colors.text + "70" }}>PKR</Text>
+                rightIcon={
+                  <Text style={{ color: colors.text + "70", paddingRight: 8 }}>
+                    PKR
+                  </Text>
                 }
                 value={productInfo.invoice}
                 returnKeyType="next"
@@ -615,8 +604,10 @@ const AddProductScreen = () => {
                 ref={getRef("mrp")}
                 label={"MRP"}
                 placeholder="MRP"
-                leftIcon={
-                  <Text style={{ color: colors.text + "70" }}>PKR</Text>
+                rightIcon={
+                  <Text style={{ color: colors.text + "70", paddingRight: 8 }}>
+                    PKR
+                  </Text>
                 }
                 keyboardType="numeric"
                 value={productInfo.mrp}
@@ -635,15 +626,15 @@ const AddProductScreen = () => {
             </Box>
 
             <MenuItem
-              ref={menuRef}
+              matchContents
               title="Select Category"
-              data={MenuData}
-              onValueSelect={onMenuSelect}
+              actions={MenuData}
+              onPressAction={onMenuSelect}
             >
               <CustomInput
                 editable={false}
                 label={"Category"}
-                pointerEvents="none"
+                // pointerEvents="none"
                 placeholder="Category"
                 value={currentCategory}
               />
@@ -677,15 +668,20 @@ const AddProductScreen = () => {
             <Text style={{ color: colors.text }}>Extra Attachments</Text>
 
             <Box className="flex-row flex-wrap w-full">
-              <Box className="p-1 w-1/4">
+              <Box className="p-1 w-1/4 aspect-square">
                 <MenuItem
+                  matchContents
                   title="Select Image Source"
-                  data={selectImageMenuData(colors)}
-                  onValueSelect={onAttachmentSelect}
+                  actions={selectImageMenuData(colors)}
+                  onPressAction={onAttachmentSelect}
+                  style={{ flex: 1 }}
                 >
                   <Box
-                    className="aspect-square rounded-xl justify-center items-center overflow-hidden"
-                    style={{ backgroundColor: colors.card }}
+                    className=" flex-1 border items-center justify-center rounded-xl"
+                    style={{
+                      backgroundColor: colors.card,
+                      borderColor: colors.border,
+                    }}
                   >
                     {/* @ts-ignore */}
                     <Icon as={Camera} size={40} color={colors.text} />
@@ -720,7 +716,7 @@ const AddProductScreen = () => {
           onClose={handleCloseAlert}
           footer={[
             {
-              children: <ButtonText>Okay</ButtonText>,
+              children: <CustomButton label="Okay" />,
               onPress: handleCloseAlert,
             },
           ]}
@@ -755,31 +751,22 @@ const removeBase64String = (str: string) => {
   return str.replace(/^data:image\/[a-z]+;base64,/, "");
 };
 
-const selectImageMenuData = (colors: any) => [
-  // {
-  //   title: "Choose Image",
-  //   id: "choose_image",
-  //   image: Platform.select({
-  //     ios: "photo.on.rectangle",
-  //     android: "ic_gallery",
-  //   }),
-  //   imageColor: colors.text,
-  // },
+const selectImageMenuData: (colors: any) => MenuAction[] = (colors: any) => [
   {
     title: "Pick Photo",
     id: "pick_photo",
-    image: Platform.select({
-      ios: "photo",
-      android: "ic_gallery",
+    image: NIcon.select({
+      ios: "photo.on.rectangle",
+      android: import("@expo/material-symbols/photo.xml"),
     }),
     imageColor: colors.text,
   },
   {
     title: "Take Photo",
     id: "take_photo",
-    image: Platform.select({
-      android: "ic_camera",
-      ios: "camera",
+    image: NIcon.select({
+      ios: "camera.on.rectangle",
+      android: import("@expo/material-symbols/camera.xml"),
     }),
     imageColor: colors.text,
   },

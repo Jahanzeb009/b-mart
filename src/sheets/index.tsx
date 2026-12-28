@@ -1,54 +1,81 @@
-import { SheetRegister, SheetDefinition } from "react-native-actions-sheet";
+import { useRef, type ComponentType } from "react";
+import { Platform } from "react-native";
+import BottomSheet from "@expo/ui/community/bottom-sheet";
+import { useTheme } from "@src/theme";
 
 import AddCategorySheet from "./addCategorySheet";
-import UploadedImagesSheet from "./uploadedImagesSheet";
-import ShowAllCategoriesSheet from "./showAllCategoriesSheet";
-import { KhataItemTypes, ProductCategoryTypes } from "../types";
-import ImageViewSheet from "./imageViewSheet";
 import AddKhataSheet from "./addKhataSheet";
+import { isKeyboardSheet, KeyboardSheets } from "./KeyboardSheets";
+import ShowAllCategoriesSheet from "./showAllCategoriesSheet";
+import {
+  beginClose,
+  finishSheet,
+  useActiveSheet,
+  type SheetId,
+  type SheetProps,
+  type SheetRequest,
+} from "./SheetManager";
 
-// We extend some of the types here to give us great intellisense
-// across the app for all registered sheets.
-declare module "react-native-actions-sheet" {
-  interface Sheets {
-    "add-category-sheet": SheetDefinition<{
-      returnValue: string | null;
-    }>;
-    "uploaded-images-sheet": SheetDefinition<{
-      returnValue: string | null;
-    }>;
-    "image-view-sheet": SheetDefinition<{
-      payload: {
-        image: string;
-      };
-    }>;
-    "add-khata-sheet": SheetDefinition<{
-      payload?: {
-        item?: KhataItemTypes;
-        uniqueCustNames: Array<string>;
-      };
-    }>;
-    "show-all-categories-sheet": SheetDefinition<{
-      returnValue: ProductCategoryTypes | null;
-      payload: {
-        categories: ProductCategoryTypes[];
-        selectedCategory: ProductCategoryTypes;
-        onPress: (index: number) => void;
-      };
-    }>;
-  }
-}
+export { SheetManager } from "./SheetManager";
 
-export const Sheets = () => {
+type SheetConfig<K extends SheetId> = {
+  component: ComponentType<SheetProps<K>>;
+  /** Leave out to size the sheet to its content. */
+  snapPoints?: string[];
+};
+
+const SHEETS: { [K in SheetId]: SheetConfig<K> } = {
+  "add-category-sheet": { component: AddCategorySheet },
+  "add-khata-sheet": { component: AddKhataSheet },
+  "show-all-categories-sheet": {
+    component: ShowAllCategoriesSheet,
+    snapPoints: ["50%", "90%"],
+  },
+};
+
+const ActiveSheet = ({ request }: { request: SheetRequest }) => {
+  const { colors } = useTheme();
+  const sheetRef = useRef<BottomSheet>(null);
+  const { component, snapPoints } = SHEETS[request.id];
+  // `SheetManager.show` already ties the payload type to the id.
+  const Content = component as ComponentType<{
+    isOpen: boolean;
+    payload: unknown;
+    close: (result?: unknown) => void;
+  }>;
+
+  const close = (result?: unknown) => {
+    beginClose(request, result);
+    sheetRef.current?.close();
+  };
+
   return (
-    <SheetRegister
-      sheets={{
-        "add-category-sheet": AddCategorySheet,
-        "uploaded-images-sheet": UploadedImagesSheet,
-        "show-all-categories-sheet": ShowAllCategoriesSheet,
-        "image-view-sheet": ImageViewSheet,
-        "add-khata-sheet": AddKhataSheet,
-      }}
-    />
+    <BottomSheet
+      ref={sheetRef}
+      snapPoints={snapPoints}
+      enablePanDownToClose
+      backgroundStyle={{ backgroundColor: colors.background }}
+      onClose={() => finishSheet(request)}
+    >
+      <Content isOpen payload={request.payload} close={close} />
+    </BottomSheet>
+  );
+};
+
+/** Renders whichever sheet is open. Mount once, inside the theme provider. */
+export const Sheets = () => {
+  const request = useActiveSheet();
+  const withKeyboard =
+    Platform.OS === "android" && !!request && isKeyboardSheet(request.id);
+
+  return (
+    <>
+      {Platform.OS === "android" && (
+        <KeyboardSheets request={withKeyboard ? request : null} />
+      )}
+      {request && !withKeyboard && (
+        <ActiveSheet key={request.key} request={request} />
+      )}
+    </>
   );
 };

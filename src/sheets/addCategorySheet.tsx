@@ -1,68 +1,37 @@
-import { View, Text } from "react-native";
-import React, { useState } from "react";
-import ActionSheet, {
-  SheetManager,
-  SheetProps,
-} from "react-native-actions-sheet";
+import { useLayoutEffect, useRef, useState } from "react";
+import { TextInputInstance, View } from "react-native";
 import CustomInput from "@components/CustomInput";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import CustomButton from "@components/CustomButton";
-import { useTheme } from "@react-navigation/native";
-import { ButtonText } from "@components/ui/button";
+import type { SheetProps } from "./SheetManager";
+import { AUTO_FOCUS_ON_OPEN, focusOnOpen } from "./focusOnOpen";
 
-const AddCategorySheet = (props: SheetProps<"add-category-sheet">) => {
+const AddCategorySheet = ({
+  isOpen,
+  close,
+}: SheetProps<"add-category-sheet">) => {
   const [categoryName, setCategoryName] = useState("");
+  const inputRef = useRef<TextInputInstance>(null);
 
-  const inset = useSafeAreaInsets();
-  const { colors } = useTheme();
+  useLayoutEffect(() => {
+    if (AUTO_FOCUS_ON_OPEN || !isOpen) return;
+    return focusOnOpen(() => inputRef.current);
+  }, [isOpen]);
 
   return (
-    <ActionSheet
-      gestureEnabled
-      id={props.sheetId}
-      containerStyle={{
-        backgroundColor: colors.border,
-        paddingTop: 15,
-        borderTopRightRadius: 30,
-        borderTopLeftRadius: 30,
-      }}
-      indicatorStyle={{ backgroundColor: colors.card }}
-      ExtraOverlayComponent={
-        <View style={{ width: "100%", paddingHorizontal: 15 }}>
-          <CustomButton
-            onPress={() => {
-              SheetManager.hide("add-category-sheet", {
-                payload: categoryName,
-              });
-            }}
-            style={{ marginBottom: inset.bottom + 15 }}
-          >
-            <ButtonText className="color-white">Save</ButtonText>
-          </CustomButton>
-        </View>
-      }
-    >
-      <View
-        style={{
-          padding: 15,
-          gap: 15,
-        }}
-      >
-        <CustomInput
-          label="Category Name"
-          placeholder="Enter category name"
-          value={categoryName}
-          autoFocus
-          onChangeText={(value) => setCategoryName(value.toLowerCase())}
-          returnKeyType="done"
-          onSubmitEditing={() => {
-            SheetManager.hide("add-category-sheet", {
-              payload: categoryName,
-            });
-          }}
-        />
-      </View>
-    </ActionSheet>
+    <View style={{ padding: 15, gap: 15 }}>
+      <CustomInput
+        // @ts-ignore CustomInput types `ref` as the instance itself
+        ref={inputRef}
+        autoFocus={AUTO_FOCUS_ON_OPEN}
+        label="Category Name"
+        placeholder="Enter category name"
+        value={categoryName}
+        onChangeText={(value) => setCategoryName(value.toLowerCase())}
+        returnKeyType="done"
+        onSubmitEditing={() => close(categoryName)}
+      />
+      <CustomButton label="Save" onPress={() => close(categoryName)} />
+    </View>
   );
 };
 

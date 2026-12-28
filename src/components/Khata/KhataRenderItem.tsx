@@ -1,27 +1,33 @@
-import { Platform, Pressable, StyleSheet, View } from "react-native";
+import {
+  NativeSyntheticEvent,
+  Pressable,
+  StyleSheet,
+  TextLayoutEventData,
+  View,
+} from "react-native";
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withTiming,
 } from "react-native-reanimated";
-import { HStack } from "../ui/hstack";
-import { VStack } from "../ui/vstack";
 import {
   CheckCircle2,
   ChevronDown,
-  ChevronUp,
   Circle,
-  CircleCheckBig,
+  CircleCheck,
+  Clock,
   Undo2,
+  User,
 } from "lucide-react-native";
 import { Text } from "../ui/text";
 import { formatCurrency } from "@utils";
 import { KhataItemTypes } from "@types";
-import { useEffect, useState } from "react";
-import { useTheme } from "@react-navigation/native";
+import { useCallback, useEffect, useState } from "react";
+import { useTheme } from "@src/theme";
 import { calculateTotal } from "@helper";
-import { impactAsync, ImpactFeedbackStyle } from "expo-haptics";
-import { Box } from "../ui/box";
+import { selectionAsync } from "expo-haptics";
+
+const COLLAPSED_LINES = 2;
 
 const KhataRenderItem = ({
   item,
@@ -30,8 +36,6 @@ const KhataRenderItem = ({
   onSelect,
   onLongPress,
   onPress,
-  index,
-  totalCount,
   pendingTarget,
   pendingStartedAt,
   pendingDelayMs,
@@ -52,73 +56,59 @@ const KhataRenderItem = ({
   onTogglePending: (targetValue: boolean) => void;
   onCancelPending: () => void;
 }) => {
-  const [showMoreText, setShowMoreText] = useState(false);
-
-  const [collapsedHeight, setCollapsedHeight] = useState(0);
-  const [expandedHeight, setExpandedHeight] = useState(0);
+  const [expanded, setExpanded] = useState(false);
+  const [lineCount, setLineCount] = useState(0);
 
   const is_completed = item.is_completed;
 
-  const isPressed = useSharedValue(false);
-
-  const animatedHeight = useSharedValue(0);
+  const pressed = useSharedValue(0);
   const { colors } = useTheme();
+  const rowBg = isSelected ? colors.primary + "15" : colors.card;
+  const canExpand = lineCount > COLLAPSED_LINES;
+  const muted = colors.text + "99";
 
   const updated_at = new Date(item.updated_at).toLocaleTimeString("en-US", {
     timeStyle: "short",
   });
   const totalAmount = +calculateTotal(item.description)!;
+  const author =
+    item.updated_by_user?.username || item.created_by_user.username;
 
-  // Animate height when toggle changes
   useEffect(() => {
-    if (collapsedHeight === 0 || expandedHeight === 0) return;
-    animatedHeight.value = withTiming(
-      showMoreText ? expandedHeight : collapsedHeight,
-      { duration: 300 },
-    );
-  }, [showMoreText, collapsedHeight, expandedHeight]);
+    setExpanded(false);
+    setLineCount(0);
+  }, [item.id]);
 
-  const animatedStyle = useAnimatedStyle(() => ({
-    flex: 1,
-    height: animatedHeight.value, // added 15 to show last line
-    overflow: "hidden",
-  }));
+  const onTextLayout = useCallback(
+    (e: NativeSyntheticEvent<TextLayoutEventData>) => {
+      const lines = e.nativeEvent.lines.length;
+      setLineCount((prev) => (prev === lines ? prev : lines));
+    },
+    [],
+  );
 
-  const animatedPressableStyle = useAnimatedStyle(() => ({
-    overflow: "hidden",
-    transform: [
-      {
-        scale: withTiming(isPressed.value ? 0.99 : 1, { duration: 150 }),
-      },
-    ],
+  const pressStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: 1 - pressed.value * 0.01 }],
   }));
 
   const completedStyle = {
     textDecorationLine: is_completed ? "line-through" : "none",
     textDecorationColor: "red",
-    textDecorationStyle: "double",
+    textDecorationStyle: "double" as const,
   };
 
-  const chevronAniStyle = useAnimatedStyle(() => ({
-    transform: [
-      {
-        rotate: withTiming(showMoreText ? "180deg" : "0deg", { duration: 300 }),
-      },
-    ],
-  }));
-
   return (
-    <Animated.View style={animatedPressableStyle}>
+    <Animated.View style={[pressStyle, { marginBottom: 8 }]}>
       <Pressable
         style={{
-          flex: 1,
-          marginTop: index !== 0 ? 3 : 0,
-          backgroundColor: isSelected ? colors.primary + "15" : colors.card,
-          borderTopLeftRadius: 5,
-          borderTopRightRadius: 5,
-          borderBottomLeftRadius: index === totalCount - 1 ? 20 : 5,
-          borderBottomRightRadius: index === totalCount - 1 ? 20 : 5,
+          backgroundColor: rowBg,
+          borderRadius: 14,
+          borderCurve: "continuous",
+          borderWidth: 1,
+          borderColor: colors.border,
           overflow: "hidden",
+          paddingHorizontal: 12,
+          paddingVertical: 8,
         }}
         onPress={() => {
           if (editMode) {
@@ -127,8 +117,12 @@ const KhataRenderItem = ({
             onPress();
           }
         }}
-        onPressIn={() => (isPressed.value = true)}
-        onPressOut={() => (isPressed.value = false)}
+        onPressIn={() => {
+          pressed.value = withTiming(1, { duration: 120 });
+        }}
+        onPressOut={() => {
+          pressed.value = withTiming(0, { duration: 120 });
+        }}
         delayLongPress={500}
         onLongPress={() => {
           if (!editMode) {
@@ -136,190 +130,140 @@ const KhataRenderItem = ({
           }
         }}
       >
-        <HStack className="flex-1 p-3 justify-between items-start">
+        <View style={styles.header}>
           {editMode && (
-            <View style={{ justifyContent: "center", marginRight: 10 }}>
+            <View style={{ marginRight: 6 }}>
               {isSelected ? (
-                <CheckCircle2 size={22} color={colors.primary} />
+                <CheckCircle2 size={20} color={colors.primary} />
               ) : (
-                <Circle size={22} color={colors.text + "50"} />
+                <Circle size={20} color={colors.text + "50"} />
               )}
             </View>
           )}
-          <VStack className="flex-1 gap-1">
+          <Text
+            selectable={false}
+            size="md"
+            bold
+            numberOfLines={1}
+            style={StyleSheet.flatten([
+              { color: colors.text, flex: 1, marginRight: 8 },
+              completedStyle,
+            ])}
+          >
+            {item.cust_name}
+          </Text>
+          {pendingTarget !== undefined && pendingStartedAt !== undefined ? (
+            <UndoPill
+              startedAt={pendingStartedAt}
+              delayMs={pendingDelayMs}
+              onPress={onCancelPending}
+            />
+          ) : (
+            <Pressable
+              onPress={() => onTogglePending(!is_completed)}
+              style={styles.checkHit}
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            >
+              {is_completed ? (
+                <CircleCheck size={20} color={colors.primary} />
+              ) : (
+                <Circle size={20} color={colors.text + "55"} />
+              )}
+            </Pressable>
+          )}
+          <View
+            style={[
+              styles.amountBadge,
+              { backgroundColor: colors.primary + "28" },
+            ]}
+          >
             <Text
               selectable={false}
-              size="lg"
+              size="sm"
               bold
-              // @ts-ignore
-              style={StyleSheet.flatten([
-                { color: colors.text },
-                completedStyle,
-              ])}
-            >
-              {item.cust_name}
-            </Text>
-
-            {!!item.description && (
-              <Animated.View style={animatedStyle}>
-                {/* Measure collapsed height */}
-                {Platform.OS !== "web" && (
-                  <View
-                    style={{
-                      position: "absolute",
-                      width: "100%",
-                      opacity: 0,
-                    }}
-                    onLayout={(e) => {
-                      const h = e.nativeEvent.layout.height;
-                      if (h > 0) setCollapsedHeight(h);
-                    }}
-                  >
-                    <Text
-                      selectable={false}
-                      size="md"
-                      style={{
-                        color: colors.text + "99",
-                      }}
-                      numberOfLines={2}
-                    >
-                      {item.description}
-                    </Text>
-                  </View>
-                )}
-
-                {/* Measure expanded height (all lines) */}
-                {Platform.OS !== "web" && (
-                  <View
-                    style={{
-                      position: "absolute",
-                      width: "100%",
-                      opacity: 0,
-                    }}
-                    onLayout={(e) => {
-                      const h = e.nativeEvent.layout.height;
-                      if (h > 0)
-                        setExpandedHeight(h + (Platform.OS === "web" ? 20 : 0));
-                    }}
-                  >
-                    <Text
-                      selectable={false}
-                      size="md"
-                      style={{
-                        color: colors.text + "99",
-                      }}
-                    >
-                      {item.description}
-                    </Text>
-                  </View>
-                )}
-
-                {/* Visible text — no numberOfLines, height controls clipping */}
-                <Text
-                  selectable={false}
-                  size="md"
-                  style={StyleSheet.flatten([
-                    {
-                      color: colors.text + "99",
-                    },
-                    // @ts-ignore
-                    Platform.OS === "web" && { whiteSpace: "nowrap" },
-                  ])}
-                >
-                  {item.description}
-                </Text>
-              </Animated.View>
-            )}
-
-            <HStack className="justify-between">
-              <Text
-                selectable={false}
-                size="xs"
-                style={{ color: colors.text + "99", fontStyle: "italic" }}
-              >
-                by{" "}
-                {item.updated_by_user?.username ||
-                  item.created_by_user.username}
-              </Text>
-              <Text
-                selectable={false}
-                size="xs"
-                style={{ color: colors.text + "60" }}
-              >
-                {updated_at}
-              </Text>
-            </HStack>
-          </VStack>
-          <VStack className="items-end gap-2">
-            <View
-              style={StyleSheet.flatten([
-                styles.amountBadge,
-                {
-                  backgroundColor: totalAmount >= 0 ? "#10b98120" : "#ef444420",
-                },
-              ])}
-            >
-              <Text
-                selectable={false}
-                size="md"
-                bold
-                style={{ color: totalAmount >= 0 ? "#10b981" : "#ef4444" }}
-              >
-                {formatCurrency(totalAmount)}
-              </Text>
-            </View>
-            {pendingTarget !== undefined && pendingStartedAt !== undefined ? (
-              <UndoPill
-                startedAt={pendingStartedAt}
-                delayMs={pendingDelayMs}
-                onPress={onCancelPending}
-              />
-            ) : (
-              <Pressable
-                onPress={() => onTogglePending(!is_completed)}
-                style={{ padding: 5 }}
-                hitSlop={{
-                  top: 10,
-                  bottom: 10,
-                  left: 10,
-                  right: 10,
-                }}
-              >
-                {is_completed ? (
-                  <CircleCheckBig color={colors.primary} />
-                ) : (
-                  <Circle color={"grey"} />
-                )}
-              </Pressable>
-            )}
-          </VStack>
-        </HStack>
-
-        {expandedHeight > collapsedHeight + 10 && Platform.OS !== "web" && (
-          <Pressable
-            onPress={() => {
-              if (editMode) {
-                onSelect();
-              } else {
-                setShowMoreText((pre) => !pre);
-              }
-            }}
-            hitSlop={{ top: 6, bottom: 6, left: 20, right: 20 }}
-          >
-            <Box
               style={{
-                backgroundColor: colors.border + "50",
-                paddingVertical: 5,
-                justifyContent: "center",
-                alignItems: "center",
+                color: colors.primary,
+                fontVariant: ["tabular-nums"],
               }}
             >
-              <Animated.View style={chevronAniStyle}>
-                <ChevronDown size={24} color={colors.primary + "99"} />
-              </Animated.View>
-            </Box>
-          </Pressable>
+              {formatCurrency(totalAmount)}
+            </Text>
+          </View>
+        </View>
+
+        <View
+          style={[styles.divider, { backgroundColor: colors.border }]}
+        />
+
+        {!!item.description && (
+          <View collapsable={false} style={{ marginBottom: 6 }}>
+            <Text
+              selectable={false}
+              size="sm"
+              onTextLayout={onTextLayout}
+              pointerEvents="none"
+              style={{
+                position: "absolute",
+                left: 0,
+                right: 0,
+                top: 0,
+                opacity: 0.01,
+              }}
+            >
+              {item.description}
+            </Text>
+            <Text
+              selectable={false}
+              size="sm"
+              numberOfLines={expanded ? undefined : COLLAPSED_LINES}
+              style={{ color: colors.text + "CC" }}
+            >
+              {item.description}
+            </Text>
+          </View>
         )}
+
+        <View style={styles.footer}>
+          <View style={styles.meta}>
+            <User size={13} color={muted} />
+            <Text selectable={false} size="xs" style={{ color: muted }}>
+              by {author}
+            </Text>
+            <Clock size={13} color={muted} style={{ marginLeft: 8 }} />
+            <Text selectable={false} size="xs" style={{ color: muted }}>
+              {updated_at}
+            </Text>
+          </View>
+          {canExpand && (
+            <Pressable
+              onPress={() => {
+                selectionAsync();
+                if (editMode) {
+                  onSelect();
+                  return;
+                }
+                setExpanded((pre) => !pre);
+              }}
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              style={[
+                styles.chevronHit,
+                { backgroundColor: colors.primary + "22" },
+              ]}
+            >
+              <View
+                style={{
+                  transform: [{ rotate: expanded ? "180deg" : "0deg" }],
+                }}
+              >
+                <ChevronDown
+                  size={16}
+                  color={colors.primary}
+                  strokeWidth={3}
+                />
+              </View>
+            </Pressable>
+          )}
+        </View>
       </Pressable>
     </Animated.View>
   );
@@ -358,6 +302,7 @@ const UndoPill = ({
         paddingVertical: 6,
         borderRadius: 999,
         backgroundColor: colors.primary + "15",
+        marginRight: 6,
       }}
       hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
     >
@@ -377,16 +322,44 @@ const UndoPill = ({
 export default KhataRenderItem;
 
 const styles = StyleSheet.create({
-  iconBadge: {
-    width: 26,
-    height: 26,
-    borderRadius: 8,
-    justifyContent: "center",
+  header: {
+    flexDirection: "row",
     alignItems: "center",
   },
+  checkHit: {
+    width: 28,
+    height: 28,
+    alignItems: "center",
+    justifyContent: "center",
+    marginRight: 2,
+  },
   amountBadge: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  divider: {
+    height: StyleSheet.hairlineWidth,
+    marginTop: 6,
+    marginBottom: 6,
+  },
+  footer: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  meta: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    marginRight: 8,
+  },
+  chevronHit: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
   },
 });

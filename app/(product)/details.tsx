@@ -8,7 +8,7 @@ import {
 } from "react-native";
 import React, { useRef, useState } from "react";
 import { router, Stack, useLocalSearchParams } from "expo-router";
-import { useTheme } from "@react-navigation/native";
+import { useTheme } from "@src/theme";
 import { ProductCategoryTypes, ProductTypes } from "@types";
 import { formatCurrency } from "@utils";
 import { Text } from "@components/ui/text";
@@ -16,22 +16,27 @@ import { Box } from "@components/ui/box";
 import { Heading } from "@components/ui/heading";
 import { HStack } from "@components/ui/hstack";
 import { SquarePen, TrendingUp } from "lucide-react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BlurTargetView } from "expo-blur";
 import CustomImage from "@/src/components/CustomImage";
 import ImageViewer, { ImageViewerSource } from "@/src/components/ImageViewer";
 import { LinearGradient } from "expo-linear-gradient";
-import { useHeaderHeight } from "@react-navigation/elements";
+import { useHeaderHeight } from "expo-router/react-navigation";
 import { measure } from "react-native-reanimated";
+import { useAppDock } from "@src/dock";
 
 const ProductDetails = () => {
   const { colors, dark } = useTheme();
 
-  const inset = useSafeAreaInsets();
+  const { height: dockHeight } = useAppDock({
+    mode: "hidden",
+    onPlus: () => router.navigate("/(product)/add"),
+  });
   const blurTargetRef = useRef<View | null>(null);
   const [viewerSource, setViewerSource] = useState<ImageViewerSource | null>(
     null,
   );
+
+  const [isImageViewOpen, setIsImageViewOpen] = useState(false);
 
   const product = useLocalSearchParams() as unknown as ProductTypes & {
     categories: string | ProductCategoryTypes[];
@@ -42,6 +47,7 @@ const ProductDetails = () => {
     m: ReturnType<typeof measure>,
   ) => {
     if (!image || !m) return;
+    setIsImageViewOpen(true);
     setViewerSource({
       image,
       pageX: m.pageX,
@@ -119,7 +125,7 @@ const ProductDetails = () => {
             contentContainerStyle={{
               backgroundColor: colors.background,
               flexGrow: 1,
-              paddingBottom: inset.bottom + 15,
+              paddingBottom: dockHeight + 24,
             }}
           >
             <Box className="sm:self-center sm:w-[500px]">
@@ -152,8 +158,12 @@ const ProductDetails = () => {
                       : require("../../assets/images/icon_grey.png")
                   }
                   resizeMode="cover"
+                  blurRadius={isImageViewOpen ? 20 : 0}
                   onPress={(m) => openViewer(product?.image, m)}
-                  style={{ height: 400, borderRadius: 0 }}
+                  style={{
+                    height: 400,
+                    borderRadius: 0,
+                  }}
                 />
               </View>
               {/* Content */}
@@ -314,7 +324,10 @@ const ProductDetails = () => {
         </BlurTargetView>
         <ImageViewer
           source={viewerSource}
-          onClose={() => setViewerSource(null)}
+          onClose={() => {
+            setViewerSource(null);
+            setIsImageViewOpen(false);
+          }}
           blurTarget={blurTargetRef}
         />
       </View>
