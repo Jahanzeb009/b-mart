@@ -6,6 +6,7 @@ import type { PullToRefreshProps } from "./PullToRefresh.types";
 export const PullToRefresh = ({
   refreshing,
   onRefresh,
+  topInset = 0,
   children,
 }: PullToRefreshProps) => {
   const { colors } = useTheme();
@@ -15,6 +16,7 @@ export const PullToRefresh = ({
         refreshing={refreshing}
         onRefresh={() => void onRefresh()}
         tintColor={colors.text}
+        progressViewOffset={topInset}
       />
     ),
   });

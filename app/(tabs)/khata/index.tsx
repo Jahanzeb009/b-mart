@@ -28,6 +28,7 @@ import { parseKhata } from "@helper";
 import { formatCurrency } from "@utils";
 import { useKhataUndoDelay } from "@src/hooks/useKhataUndoDelay";
 import { useAppDock } from "@src/dock";
+import { useHeaderInset } from "@src/hooks/useHeaderInset";
 
 type PendingToggle = { targetValue: boolean; startedAt: number };
 
@@ -160,6 +161,7 @@ const KhataList = () => {
     return () => clearTimeout(timer);
   }, []);
 
+  const headerInset = useHeaderInset();
   const { height: dockHeight } = useAppDock({
     mode: editMode ? "hidden" : "full",
     active: "khata",
@@ -353,7 +355,11 @@ const KhataList = () => {
       />
 
       <View
-        style={{ flex: 1, backgroundColor: colors.background }}
+        style={{
+          flex: 1,
+          backgroundColor: colors.background,
+          paddingTop: headerInset,
+        }}
         className="w-full md:w-1/2 max-w-[600] self-center"
       >
         <View

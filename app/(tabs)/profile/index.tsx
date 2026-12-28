@@ -2,6 +2,7 @@ import { useTheme } from "@src/theme";
 import { router, Stack } from "expo-router";
 import { useEffect, useState } from "react";
 import { useAppDock } from "@src/dock";
+import { useHeaderInset } from "@src/hooks/useHeaderInset";
 import { Alert, View } from "react-native";
 import { LogOut, Timer, UserCircle2 } from "lucide-react-native";
 import CustomButton from "@components/CustomButton";
@@ -36,6 +37,7 @@ const Profile = () => {
     ? email.slice(0, -EMAIL_DOMAIN.length)
     : email;
 
+  const headerInset = useHeaderInset();
   const { height: dockHeight } = useAppDock({
     mode: "tabs-only",
     active: "profile",
@@ -77,6 +79,7 @@ const Profile = () => {
           flex: 1,
           backgroundColor: colors.background,
           padding: 24,
+          paddingTop: 24 + headerInset,
           paddingBottom: 24 + dockHeight,
         }}
       >

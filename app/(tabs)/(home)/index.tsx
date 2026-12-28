@@ -25,6 +25,7 @@ import { ProductCategoryTypes, ProductTypes } from "@types";
 import { SheetManager } from "@/src/sheets";
 import Fuse from "fuse.js";
 import { RectButton } from "react-native-gesture-handler";
+import { useHeaderInset } from "@src/hooks/useHeaderInset";
 import { FlashList, FlashListRef } from "@shopify/flash-list";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
@@ -222,6 +223,7 @@ const Home = () => {
     }
   };
 
+  const headerInset = useHeaderInset();
   const { height: dockHeight } = useAppDock({
     mode: isEditingMode ? "hidden" : "full",
     active: "home",
@@ -465,7 +467,11 @@ const Home = () => {
       />
       <View style={{ flex: 1 }}>
         {Platform.OS !== "web" ? (
-          <PullToRefresh refreshing={isSyncing} onRefresh={refresh}>
+          <PullToRefresh
+            refreshing={isSyncing}
+            onRefresh={refresh}
+            topInset={headerInset}
+          >
             <FlashList
               // @ts-ignore
               ref={ListRef}
@@ -482,7 +488,9 @@ const Home = () => {
               keyboardShouldPersistTaps="handled"
               automaticallyAdjustKeyboardInsets
               optimizeItemArrangement
+              scrollIndicatorInsets={{ top: headerInset }}
               contentContainerStyle={{
+                paddingTop: headerInset,
                 paddingBottom: dockHeight + 24,
               }}
             />

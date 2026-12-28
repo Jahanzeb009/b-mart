@@ -33,6 +33,7 @@ import { Icon as NIcon } from "@expo/ui";
 import { Camera, Save } from "lucide-react-native";
 import { Text } from "@components/ui/text";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useHeaderInset } from "@src/hooks/useHeaderInset";
 import * as Crypto from "expo-crypto";
 import CustomImage from "@/src/components/CustomImage";
 import { MenuAction, NativeActionEvent } from "@expo/ui/community/menu";
@@ -43,6 +44,7 @@ const AddProductScreen = () => {
 
   const inputRefs = useRef<Record<string, TextInputInstance | null>>({});
   const inset = useSafeAreaInsets();
+  const headerInset = useHeaderInset();
 
   const getRef = (name: string) => (ref: TextInputInstance | null) => {
     inputRefs.current[name] = ref;
@@ -508,12 +510,13 @@ const AddProductScreen = () => {
       <KeyboardAwareScrollView
         keyboardShouldPersistTaps="handled"
         bottomOffset={15}
+        scrollIndicatorInsets={{ top: headerInset }}
         contentContainerStyle={StyleSheet.flatten([
           styles.container,
           {
             backgroundColor: colors.background,
             gap: 15,
-            paddingTop: 30,
+            paddingTop: headerInset + 30,
             paddingBottom: inset.bottom + 30,
           },
         ])}
