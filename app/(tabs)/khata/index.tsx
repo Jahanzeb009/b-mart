@@ -155,6 +155,12 @@ const KhataList = () => {
   const [editMode, setEditMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
+  // After the tab has settled, so it doesn't slow down the first visit.
+  useEffect(() => {
+    const timer = setTimeout(SheetManager.prepare, 600);
+    return () => clearTimeout(timer);
+  }, []);
+
   const { height: dockHeight } = useAppDock({
     mode: editMode ? "hidden" : "full",
     active: "khata",

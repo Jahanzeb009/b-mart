@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   Alert,
   FlatList,
@@ -24,7 +24,7 @@ import { createKhata, updateKhata } from "../network";
 import { ensureSession } from "../network/supabase";
 import { formatCurrency } from "../utils";
 import type { SheetProps } from "./SheetManager";
-import { AUTO_FOCUS_ON_OPEN, focusAfterOpen } from "./focusAfterOpen";
+import { AUTO_FOCUS_ON_OPEN, focusOnOpen } from "./focusOnOpen";
 
 /**
  * Share of the screen the fields may take before they scroll. Leaves room for
@@ -32,7 +32,11 @@ import { AUTO_FOCUS_ON_OPEN, focusAfterOpen } from "./focusAfterOpen";
  */
 const MAX_FIELDS_HEIGHT = 0.36;
 
-const AddKhataSheet = ({ payload, close }: SheetProps<"add-khata-sheet">) => {
+const AddKhataSheet = ({
+  isOpen,
+  payload,
+  close,
+}: SheetProps<"add-khata-sheet">) => {
   const { colors } = useTheme();
   const { height: windowHeight } = useWindowDimensions();
 
@@ -61,13 +65,12 @@ const AddKhataSheet = ({ payload, close }: SheetProps<"add-khata-sheet">) => {
     inputRefs.current[name] = ref;
   };
 
-  useEffect(
-    () =>
-      focusAfterOpen(
-        () => inputRefs.current[isEditMode ? "cust_desc" : "cust_name"],
-      ),
-    [isEditMode],
-  );
+  useLayoutEffect(() => {
+    if (AUTO_FOCUS_ON_OPEN || !isOpen) return;
+    return focusOnOpen(
+      () => inputRefs.current[isEditMode ? "cust_desc" : "cust_name"],
+    );
+  }, [isOpen, isEditMode]);
 
   const suggestions = isCustInputFocused
     ? uniqueCustNames.filter((n) =>

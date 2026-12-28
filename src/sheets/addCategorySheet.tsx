@@ -1,15 +1,21 @@
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { TextInputInstance, View } from "react-native";
 import CustomInput from "@components/CustomInput";
 import CustomButton from "@components/CustomButton";
 import type { SheetProps } from "./SheetManager";
-import { AUTO_FOCUS_ON_OPEN, focusAfterOpen } from "./focusAfterOpen";
+import { AUTO_FOCUS_ON_OPEN, focusOnOpen } from "./focusOnOpen";
 
-const AddCategorySheet = ({ close }: SheetProps<"add-category-sheet">) => {
+const AddCategorySheet = ({
+  isOpen,
+  close,
+}: SheetProps<"add-category-sheet">) => {
   const [categoryName, setCategoryName] = useState("");
   const inputRef = useRef<TextInputInstance>(null);
 
-  useEffect(() => focusAfterOpen(() => inputRef.current), []);
+  useLayoutEffect(() => {
+    if (AUTO_FOCUS_ON_OPEN || !isOpen) return;
+    return focusOnOpen(() => inputRef.current);
+  }, [isOpen]);
 
   return (
     <View style={{ padding: 15, gap: 15 }}>

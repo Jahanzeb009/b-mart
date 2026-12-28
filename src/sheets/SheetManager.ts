@@ -23,6 +23,8 @@ type Payload<K extends SheetId> = SheetDefinitions[K]["payload"];
 type Result<K extends SheetId> = SheetDefinitions[K]["result"];
 
 export type SheetProps<K extends SheetId> = {
+  /** False while the sheet is mounted ahead of time, hidden. */
+  isOpen: boolean;
   payload: Payload<K>;
   /** Closes this sheet. `show()` resolves with `result` once it is off screen. */
   close: (result?: Result<K>) => void;
@@ -41,6 +43,7 @@ export type SheetRequest = {
 let nextKey = 0;
 let active: SheetRequest | null = null;
 let queued: SheetRequest | null = null;
+let prepared = false;
 const listeners = new Set<() => void>();
 
 const setActive = (next: SheetRequest | null) => {
@@ -59,6 +62,13 @@ type ShowArgs<K extends SheetId> =
   Payload<K> extends undefined ? [] : [options: { payload: Payload<K> }];
 
 export const SheetManager = {
+  /** Mounts the blank khata form ahead of time, so it opens at once. */
+  prepare() {
+    if (prepared) return;
+    prepared = true;
+    listeners.forEach((listener) => listener());
+  },
+
   /**
    * Opens a sheet. Resolves when it has fully closed, with the value the sheet
    * passed to `close`, or `undefined` if the user dismissed it.
@@ -107,4 +117,11 @@ export const useActiveSheet = () =>
     subscribe,
     () => active,
     () => null,
+  );
+
+export const useSheetsPrepared = () =>
+  useSyncExternalStore(
+    subscribe,
+    () => prepared,
+    () => false,
   );

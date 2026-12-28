@@ -1,9 +1,11 @@
 import { useRef, type ComponentType } from "react";
+import { Platform } from "react-native";
 import BottomSheet from "@expo/ui/community/bottom-sheet";
 import { useTheme } from "@src/theme";
 
 import AddCategorySheet from "./addCategorySheet";
 import AddKhataSheet from "./addKhataSheet";
+import { isKeyboardSheet, KeyboardSheets } from "./KeyboardSheets";
 import ShowAllCategoriesSheet from "./showAllCategoriesSheet";
 import {
   beginClose,
@@ -37,6 +39,7 @@ const ActiveSheet = ({ request }: { request: SheetRequest }) => {
   const { component, snapPoints } = SHEETS[request.id];
   // `SheetManager.show` already ties the payload type to the id.
   const Content = component as ComponentType<{
+    isOpen: boolean;
     payload: unknown;
     close: (result?: unknown) => void;
   }>;
@@ -54,7 +57,7 @@ const ActiveSheet = ({ request }: { request: SheetRequest }) => {
       backgroundStyle={{ backgroundColor: colors.background }}
       onClose={() => finishSheet(request)}
     >
-      <Content payload={request.payload} close={close} />
+      <Content isOpen payload={request.payload} close={close} />
     </BottomSheet>
   );
 };
@@ -62,5 +65,17 @@ const ActiveSheet = ({ request }: { request: SheetRequest }) => {
 /** Renders whichever sheet is open. Mount once, inside the theme provider. */
 export const Sheets = () => {
   const request = useActiveSheet();
-  return request ? <ActiveSheet key={request.key} request={request} /> : null;
+  const withKeyboard =
+    Platform.OS === "android" && !!request && isKeyboardSheet(request.id);
+
+  return (
+    <>
+      {Platform.OS === "android" && (
+        <KeyboardSheets request={withKeyboard ? request : null} />
+      )}
+      {request && !withKeyboard && (
+        <ActiveSheet key={request.key} request={request} />
+      )}
+    </>
+  );
 };
