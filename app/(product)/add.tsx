@@ -1,5 +1,4 @@
 import {
-  ActivityIndicator,
   Alert,
   Platform,
   Pressable,
@@ -21,7 +20,7 @@ import { ProductCategoryTypes, ProductTypes } from "@types";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { selectionAsync } from "expo-haptics";
 import { SheetManager } from "@/src/sheets";
-import CustomInput from "@components/CustomInput";
+import CustomInput from "@components/CustomInput"; import LoadingIndicator from "@components/LoadingIndicator";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import MenuItem from "@components/CustomMenu";
@@ -491,7 +490,7 @@ const AddProductScreen = () => {
                 }}
               >
                 {isLoading ? (
-                  <ActivityIndicator color={colors.text} />
+                  <LoadingIndicator size={28} />
                 ) : (
                   <Pressable
                     onPress={

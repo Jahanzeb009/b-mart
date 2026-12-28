@@ -1,11 +1,11 @@
 import {
   View,
-  ActivityIndicator,
   StyleSheet,
   TouchableWithoutFeedback,
 } from "react-native";
 import React, { useState } from "react";
 import { useTheme } from "@src/theme";
+import { ImageLoader } from "@components/ImageLoader";
 // import FastImage, { FastImageProps } from "@d11/react-native-fast-image";
 import Animated, { measure, useAnimatedRef } from "react-native-reanimated";
 import { runOnJS, runOnUI } from "react-native-worklets";
@@ -51,9 +51,7 @@ const CustomImage = ({
         style={[StyleSheet.absoluteFill, imageStyle]}
         resizeMode={resizeMode}
       />
-      {isLoading && (
-        <ActivityIndicator style={StyleSheet.absoluteFill} />
-      )}
+      {isLoading && <ImageLoader />}
     </Animated.View>
   );
 

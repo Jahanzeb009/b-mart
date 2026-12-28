@@ -1,5 +1,5 @@
 import { Stack } from "expo-router";
-import { ActivityIndicator, Platform, View } from "react-native";
+import { Platform, View } from "react-native";
 import { FONT, useTheme } from "@src/theme";
 import LoadingIndicator from "../components/LoadingIndicator";
 

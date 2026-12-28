@@ -2,12 +2,10 @@ import {
   View,
   FlatList,
   useWindowDimensions,
-  ActivityIndicator,
   Platform,
   ScrollView,
   Pressable,
   Alert,
-  RefreshControl,
 } from "react-native";
 import React, {
   useCallback,
@@ -39,6 +37,8 @@ import {
 } from "lucide-react-native";
 import { debounce } from "lodash";
 import { ChipsContainer } from "@components/ChipsContainer";
+import LoadingIndicator from "@components/LoadingIndicator";
+import { PullToRefresh } from "@components/PullToRefresh";
 import { VStack } from "@components/ui/vstack";
 import { LinearGradient } from "expo-linear-gradient";
 import { useAppDock } from "@src/dock";
@@ -423,7 +423,7 @@ const Home = () => {
                   gap: 10,
                 }}
               >
-                {isSyncing && <ActivityIndicator color={colors.text} />}
+                {isSyncing && <LoadingIndicator size={28} />}
                 <Pressable onPress={handleSelectAll} style={{ padding: 5 }}>
                   <CheckCheck
                     size={22}
@@ -455,7 +455,7 @@ const Home = () => {
                   paddingRight: Platform.OS === "web" ? 20 : 5,
                 }}
               >
-                {isSyncing && <ActivityIndicator color={colors.text} />}
+                {isSyncing && <LoadingIndicator size={28} />}
                 <RectButton onPress={onShowAllCategories}>
                   <Brackets size={24} color={colors.text} />
                 </RectButton>
@@ -465,33 +465,28 @@ const Home = () => {
       />
       <View style={{ flex: 1 }}>
         {Platform.OS !== "web" ? (
-          <FlashList
-            // @ts-ignore
-            ref={ListRef}
-            masonry
-            numColumns={2}
-            data={filterData}
-            renderItem={renderProduct}
-            keyExtractor={(item) => item.id}
-            ListHeaderComponent={listHeader}
-            ListEmptyComponent={renderEmptyState}
-            estimatedItemSize={280}
-            extraData={isEditingMode ? selectedIds : undefined}
-            scrollEventThrottle={16}
-            keyboardShouldPersistTaps="handled"
-            automaticallyAdjustKeyboardInsets
-            optimizeItemArrangement
-            refreshControl={
-              <RefreshControl
-                refreshing={isSyncing}
-                onRefresh={refresh}
-                tintColor={colors.text}
-              />
-            }
-            contentContainerStyle={{
-              paddingBottom: dockHeight + 24,
-            }}
-          />
+          <PullToRefresh refreshing={isSyncing} onRefresh={refresh}>
+            <FlashList
+              // @ts-ignore
+              ref={ListRef}
+              masonry
+              numColumns={2}
+              data={filterData}
+              renderItem={renderProduct}
+              keyExtractor={(item) => item.id}
+              ListHeaderComponent={listHeader}
+              ListEmptyComponent={renderEmptyState}
+              estimatedItemSize={280}
+              extraData={isEditingMode ? selectedIds : undefined}
+              scrollEventThrottle={16}
+              keyboardShouldPersistTaps="handled"
+              automaticallyAdjustKeyboardInsets
+              optimizeItemArrangement
+              contentContainerStyle={{
+                paddingBottom: dockHeight + 24,
+              }}
+            />
+          </PullToRefresh>
         ) : (
           <ScrollView
             ref={ScrollViewRef}
