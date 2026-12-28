@@ -17,7 +17,8 @@
       "@utils": ["./src/utils/index"],
       "@utils/*": ["./src/utils/*"],
       "tailwind.config": ["./tailwind.config.js"]
-    }
+    },
+    "moduleSuffixes": [".native", ".ios", ".android", ""]
   },
   "include": [
     "**/*.ts",

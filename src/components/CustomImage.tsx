@@ -6,16 +6,17 @@ import {
 } from "react-native";
 import React, { useState } from "react";
 import { useTheme } from "@react-navigation/native";
-import FastImage, { FastImageProps } from "@d11/react-native-fast-image";
+// import FastImage, { FastImageProps } from "@d11/react-native-fast-image";
 import Animated, { measure, useAnimatedRef } from "react-native-reanimated";
 import { runOnJS, runOnUI } from "react-native-worklets";
+import { Image } from "react-native";
 
 type Props = {
-  source: FastImageProps["source"];
-  resizeMode?: FastImageProps["resizeMode"];
-  style?: View["props"]["style"];
-  imageStyle?: FastImageProps["style"];
-  onPress?: (m: ReturnType<typeof measure>) => void;
+  // source: FastImageProps["source"];
+  // resizeMode?: FastImageProps["resizeMode"];
+  // style?: View["props"]["style"];
+  // imageStyle?: FastImageProps["style"];
+  // onPress?: (m: ReturnType<typeof measure>) => void;
 };
 
 const CustomImage = ({
@@ -42,7 +43,8 @@ const CustomImage = ({
       ref={imageRef}
       style={[styles.container, { backgroundColor: colors.card }, style]}
     >
-      <FastImage
+      {/* <FastImage */}
+      <Image
         source={source}
         onLoadStart={() => setIsLoading(true)}
         onLoadEnd={() => setIsLoading(false)}

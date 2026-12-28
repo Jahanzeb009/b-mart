@@ -1,50 +1,113 @@
-import React, { useState } from "react";
+import { JSX } from "react";
 import { useTheme } from "@react-navigation/native";
 import { selectionAsync } from "expo-haptics";
+import { Pressable, StyleProp, TextStyle, View, ViewStyle } from "react-native";
 import Animated, {
   useAnimatedStyle,
+  useSharedValue,
   withTiming,
 } from "react-native-reanimated";
-import { Button } from "./ui/button";
-import { Spinner } from "./ui/spinner";
-import { StyleSheet } from "react-native";
+import LoadingIndicator from "./LoadingIndicator";
+import { Text } from "./ui/text";
+
+export type ButtonVariant = "solid" | "outline" | "text";
+
+export type CustomButtonProps = {
+  label: string;
+  onPress?: () => void;
+  variant?: ButtonVariant;
+  loading?: boolean;
+  disabled?: boolean;
+  style?: StyleProp<ViewStyle>;
+  textStyle?: StyleProp<TextStyle>;
+  icon?: JSX.Element;
+};
 
 const CustomButton = ({
+  label,
   onPress,
+  variant = "solid",
+  loading = false,
+  disabled = false,
   style,
-  children,
-  loading,
-  ...props
-}: React.ComponentProps<typeof Button> & { loading?: boolean }) => {
+  textStyle,
+  icon,
+}: CustomButtonProps) => {
   const { colors } = useTheme();
-  const [isPressed, setIsPressed] = useState(false);
+  const scale = useSharedValue(1);
+  const isDisabled = disabled || loading;
 
-  const aniStyle = useAnimatedStyle(() => {
-    return {
-      transform: [
-        {
-          scale: withTiming(isPressed ? 0.97 : 1),
-        },
-      ],
-    };
-  });
+  const variants: Record<
+    ButtonVariant,
+    { background: string; border?: string; content: string }
+  > = {
+    solid: { background: colors.primary, content: "#fff" },
+    outline: {
+      background: "transparent",
+      border: colors.border,
+      content: colors.primary,
+    },
+    text: {
+      background: "transparent",
+      border: "transparent",
+      content: colors.primary,
+    },
+  };
+  const current = variants[variant];
+
+  const aniStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.value }],
+  }));
+
+  const animateTo = (value: number) => {
+    scale.value = withTiming(value, { duration: 100 });
+  };
 
   return (
     <Animated.View style={aniStyle}>
-      <Button
-        onPressIn={() => setIsPressed(true)}
-        onPressOut={() => setIsPressed(false)}
-        style={StyleSheet.flatten([
-          { borderRadius: 5, backgroundColor: colors.primary },
-          style,
-        ])}
-        onPress={(e) => {
+      <Pressable
+        disabled={isDisabled}
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        accessibilityState={{ disabled: isDisabled, busy: loading }}
+        onPressIn={() => animateTo(0.97)}
+        onPressOut={() => animateTo(1)}
+        onPress={() => {
           selectionAsync();
-          onPress?.(e);
+          onPress?.();
         }}
-        children={loading ? <Spinner color={"white"} /> : children}
-        {...props}
-      />
+      >
+        <View
+          className="rounded-2xl items-center justify-center"
+          style={[
+            {
+              paddingVertical: 8,
+              paddingHorizontal: 16,
+              borderWidth: 1,
+              backgroundColor: current.background,
+              borderColor: current.border,
+              opacity: disabled ? 0.5 : 1,
+            },
+            style,
+          ]}
+        >
+          <View className="gap-2 min-h-[24] flex-row items-center justify-center">
+            {loading ? (
+              <LoadingIndicator color={current.content} size={24} />
+            ) : (
+              <>
+                {icon}
+                <Text
+                  className="font-extrabold text-md"
+                  style={[{ color: current.content }, textStyle]}
+                >
+                  {label}
+                </Text>
+              </>
+            )}
+          </View>
+        </View>
+      </Pressable>
     </Animated.View>
   );
 };

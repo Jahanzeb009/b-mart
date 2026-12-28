@@ -1,0 +1,82 @@
+diff --git a/node_modules/@expo/ui/build/community/menu/MenuView.android.js b/node_modules/@expo/ui/build/community/menu/MenuView.android.js
+index 56dc3a9..1859e03 100644
+--- a/node_modules/@expo/ui/build/community/menu/MenuView.android.js
++++ b/node_modules/@expo/ui/build/community/menu/MenuView.android.js
+@@ -10,7 +10,7 @@ import { RNHostView } from '../../jetpack-compose/RNHostView';
+ import { Spacer } from '../../jetpack-compose/Spacer';
+ import { Text as ComposeText } from '../../jetpack-compose/Text';
+ import { useMaterialColors } from '../../jetpack-compose/colors';
+-import { height, verticalScroll } from '../../jetpack-compose/modifiers';
++import { fillMaxSize, height, verticalScroll } from '../../jetpack-compose/modifiers';
+ // Clipped popups drop the status bar offset, so edge-to-edge menus near the bottom detach from the anchor.
+ const POPUP_PROPERTIES = {
+     clippingEnabled: false
+@@ -234,7 +234,7 @@ function MenuActionItem({ action, shape, onPressAction, dismissAll, destructiveC
+  * a leading icon. `MenuView.title` is also unused on Android since Material
+  * `DropdownMenu` has no title slot.
+  */ export function MenuView(props) {
+-    const { ref, actions, colorScheme, onPressAction, onOpenMenu, onCloseMenu, shouldOpenOnLongPress, style, children, testID } = props;
++    const { ref, actions, colorScheme, onPressAction, onOpenMenu, onCloseMenu, shouldOpenOnLongPress, style, children, testID, matchContents } = props;
+     const [expanded, setExpanded] = React.useState(false);
+     // Mirror `expanded` into a ref and flip it eagerly inside the callbacks so a
+     // second call within the same React tick is a no-op (the state update is
+@@ -263,21 +263,21 @@ function MenuActionItem({ action, shape, onPressAction, dismissAll, destructiveC
+     ]);
+     const destructiveColor = useMaterialColors().error;
+     return /*#__PURE__*/ _jsx(View, {
+-        style: style,
++              style: style,
+         testID: testID,
+         children: /*#__PURE__*/ _jsx(Host, {
+             colorScheme: colorScheme,
+-            matchContents: true,
++            matchContents: !matchContents,
++            style: matchContents ? { flex: 1 } : undefined,          // naya
+             children: /*#__PURE__*/ _jsxs(Box, {
++                modifiers: matchContents ? [fillMaxSize()] : undefined,  // naya
+                 children: [
+                     /*#__PURE__*/ _jsx(RNHostView, {
+-                        matchContents: true,
++                        matchContents: !matchContents,
+                         children: /*#__PURE__*/ _jsx(Pressable, {
++                            style: matchContents ? { flex: 1 } : undefined,  // naya
+                             onPress: shouldOpenOnLongPress ? undefined : open,
+                             onLongPress: shouldOpenOnLongPress ? open : undefined,
+-                            // Mirror upstream `@react-native-menu/menu`, which intercepts touches
+-                            // natively on a bare `ReactViewGroup`: no click sound, no focus
+-                            // highlight, no extra a11y node — children declare their own role.
+                             android_disableSound: true,
+                             focusable: false,
+                             accessible: false,
+diff --git a/node_modules/@expo/ui/build/community/menu/MenuView.ios.js b/node_modules/@expo/ui/build/community/menu/MenuView.ios.js
+index d177809..c31b367 100644
+--- a/node_modules/@expo/ui/build/community/menu/MenuView.ios.js
++++ b/node_modules/@expo/ui/build/community/menu/MenuView.ios.js
+@@ -97,7 +97,7 @@ let warnedShowNoop = false;
+  * A drop-in replacement for `@react-native-menu/menu` on iOS.
+  * Uses SwiftUI `Menu` for tap triggers and `ContextMenu` for long-press triggers.
+  */ export function MenuView(props) {
+-    const { ref, actions, onPressAction, shouldOpenOnLongPress, title, style, children, testID } = props;
++    const { ref, actions, onPressAction, shouldOpenOnLongPress, title, style, children, testID, matchContents } = props;
+     // SwiftUI `Menu`/`ContextMenu` expose no programmatic open API, so `show()`
+     // can't do anything on iOS. Surface that as a one-time dev warning instead of
+     // silently no-opping.
+@@ -117,7 +117,7 @@ let warnedShowNoop = false;
+     // RNHostView requires a single ReactElement; wrap in a fragment so callers
+     // can pass any `ReactNode` (string, array, etc.).
+     const trigger = /*#__PURE__*/ _jsx(RNHostView, {
+-        matchContents: true,
++        matchContents: !matchContents,
+         boundedByHost: true,
+         children: /*#__PURE__*/ _jsx(_Fragment, {
+             children: children
+diff --git a/node_modules/@expo/ui/build/community/menu/types.d.ts b/node_modules/@expo/ui/build/community/menu/types.d.ts
+index d2d5bec..32563f9 100644
+--- a/node_modules/@expo/ui/build/community/menu/types.d.ts
++++ b/node_modules/@expo/ui/build/community/menu/types.d.ts
+@@ -173,4 +173,5 @@ export interface MenuComponentProps {
+      * Trigger view. Long-pressing or tapping (per `shouldOpenOnLongPress`) opens the menu.
+      */
+     children?: ReactNode;
++    matchContents?: boolean
+ }

@@ -2,6 +2,7 @@ import { useTheme } from "@react-navigation/native";
 import { Stack } from "expo-router";
 import { ActivityIndicator, Platform, View } from "react-native";
 import { FONT } from "@src/theme";
+import LoadingIndicator from "../components/LoadingIndicator";
 
 export const StackNavigator = ({
   isDark,
@@ -18,7 +19,7 @@ export const StackNavigator = ({
         className="flex-1 justify-center items-center"
         style={{ backgroundColor: colors.background }}
       >
-        <ActivityIndicator size={"large"} />
+        <LoadingIndicator />
       </View>
     );
   }

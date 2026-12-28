@@ -11,6 +11,8 @@ import {
   Pressable,
   StyleSheet,
   TextInput,
+  TextInputInstance,
+  TextInputProps,
   View,
   ViewStyle,
 } from "react-native";
@@ -50,134 +52,136 @@ type CustomTextInputProps = {
   rightIcon?: JSX.Element;
   /** Rendered behind the text, sized to the input box. Not touchable. */
   overlay?: React.ReactNode;
-} & TextInput["props"];
+} & TextInputProps;
 
-const CustomInput = forwardRef<TextInput, CustomTextInputProps>(
-  (
-    {
-      label,
-      containerStyle,
-      pressableStyle,
-      style,
-      leftIcon,
-      rightIcon,
-      overlay,
-      onFocus,
-      onBlur,
-      ...rest
-    },
-    ref,
-  ) => {
-    const { colors } = useTheme();
+const CustomInput = ({
+  ref,
+  label,
+  containerStyle,
+  pressableStyle,
+  style,
+  leftIcon,
+  rightIcon,
+  overlay,
+  onFocus,
+  onBlur,
+  editable,
+  ...rest
+}: CustomTextInputProps & { ref?: TextInputInstance }) => {
+  const { colors } = useTheme();
 
-    const [isFocused, setIsFocused] = useState(false);
+  const [isFocused, setIsFocused] = useState(false);
 
-    const inputRef = useRef<TextInput>(null);
+  const inputRef = useRef<TextInputInstance>(null);
 
-    useImperativeHandle(ref, () => inputRef.current as TextInput);
+  // @ts-ignore
+  useImperativeHandle(ref, () => inputRef.current);
 
-    const aniStyle = useAnimatedStyle(() => ({
-      borderColor: withTiming(isFocused ? colors.primary : colors.border),
-    }));
+  const aniStyle = useAnimatedStyle(() => ({
+    borderColor: withTiming(isFocused ? colors.primary : colors.border),
+  }));
 
-    const isCompact = !label && !overlay && !rest.multiline;
+  const isCompact = !label && !overlay && !rest.multiline;
 
-    return (
-      <Animated.View
+  return (
+    <Animated.View
+      style={[
+        {
+          backgroundColor: colors.card,
+          borderRadius: 10,
+          borderWidth: 1,
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 10,
+          ...(isCompact ? { minHeight: 48 } : null),
+        },
+        aniStyle,
+        containerStyle,
+      ]}
+    >
+      {leftIcon && <View style={{ paddingLeft: 12 }}>{leftIcon}</View>}
+      <Pressable
+        disabled={!editable}
+        onPress={() => inputRef.current?.focus()}
         style={[
           {
-            backgroundColor: colors.card,
-            borderRadius: 10,
-            borderWidth: 1,
-            flexDirection: "row",
-            alignItems: "center",
-            gap: 10,
-            ...(isCompact ? { minHeight: 48 } : null),
+            flex: 1,
+            justifyContent: "center",
+            gap: Platform.select({
+              web: 5,
+              default: 0,
+            }),
+            paddingBottom: label
+              ? Platform.select({
+                  web: 5,
+                  default: 0,
+                })
+              : 0,
+            paddingTop: label ? 5 : 0,
+            paddingLeft: !!leftIcon ? 0 : 8,
           },
-          aniStyle,
-          containerStyle,
+          pressableStyle,
         ]}
       >
-        {leftIcon && <View style={{ paddingLeft: 12 }}>{leftIcon}</View>}
-        <Pressable
-          onPress={() => inputRef.current?.focus()}
-          style={[
-            {
-              flex: 1,
-              justifyContent: "center",
-              gap: Platform.select({
-                web: 5,
-                default: 0,
-              }),
-              paddingBottom: label
-                ? Platform.select({
-                    web: 5,
-                    default: 0,
-                  })
-                : 0,
-              paddingTop: label ? 5 : 0,
-              paddingLeft: !!leftIcon ? 0 : 8,
-            },
-            pressableStyle,
-          ]}
+        {label && (
+          <Text
+            style={{
+              color: isFocused ? colors.primary : colors.text + "90",
+              fontWeight: "bold",
+            }}
+            size="xs"
+          >
+            {label}
+          </Text>
+        )}
+        <View
+          style={isCompact ? { flex: 1, justifyContent: "center" } : undefined}
         >
-          {label && (
-            <Text
-              style={{
-                color: isFocused ? colors.primary : colors.text + "90",
-                fontWeight: "bold",
-              }}
-              size="xs"
+          {overlay && (
+            <View
+              pointerEvents="none"
+              style={StyleSheet.absoluteFill}
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
             >
-              {label}
-            </Text>
+              {overlay}
+            </View>
           )}
-          <View style={isCompact ? { flex: 1, justifyContent: "center" } : undefined}>
-            {overlay && (
-              <View
-                pointerEvents="none"
-                style={StyleSheet.absoluteFill}
-                accessibilityElementsHidden
-                importantForAccessibility="no-hide-descendants"
-              >
-                {overlay}
-              </View>
-            )}
-            <TextInput
-              ref={inputRef}
-              onFocus={(e) => {
-                setIsFocused(true);
-                onFocus?.(e);
-              }}
-              onBlur={(e) => {
-                setIsFocused(false);
-                onBlur?.(e);
-              }}
-              placeholderTextColor={"grey"}
-              selectionColor={colors.primary}
-              style={[
-                {
-                  color: colors.text,
-                  fontFamily: FONT.regular,
-                  outline: "none",
-                  paddingVertical: isCompact ? 0 : INPUT_VERTICAL_PADDING,
-                  paddingHorizontal: INPUT_HORIZONTAL_PADDING,
-                  backgroundColor: "transparent",
-                  textAlignVertical: "center",
-                  ...(Platform.OS === "android"
-                    ? { includeFontPadding: false }
-                    : null),
-                },
-                style,
-              ]}
-              {...rest}
-            />
-          </View>
-        </Pressable>
-        {rightIcon}
-      </Animated.View>
-    );
-  },
-);
+          <TextInput
+            ref={inputRef}
+            editable={editable}
+            onFocus={(e) => {
+              setIsFocused(true);
+              onFocus?.(e);
+            }}
+            onBlur={(e) => {
+              setIsFocused(false);
+              onBlur?.(e);
+            }}
+            placeholderTextColor={"grey"}
+            selectionColor={colors.primary}
+            style={[
+              {
+                color: colors.text,
+                fontFamily: FONT.regular,
+                outline: "none",
+                paddingVertical: isCompact ? 0 : INPUT_VERTICAL_PADDING,
+                paddingHorizontal: INPUT_HORIZONTAL_PADDING,
+                backgroundColor: "transparent",
+                textAlignVertical: "center",
+                ...(Platform.OS === "android"
+                  ? { includeFontPadding: false }
+                  : null),
+              },
+              style,
+            ]}
+            {...rest}
+          />
+        </View>
+      </Pressable>
+      {isFocused && rightIcon}
+    </Animated.View>
+  );
+};
 
 export default CustomInput;

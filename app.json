@@ -67,15 +67,15 @@
         "expo-build-properties",
         {
           "ios": {
-            "useFrameworks": "static",
-            "buildReactNativeFromSource": true
+            "useFrameworks": "dynamic"
           }
         }
       ],
       "./src/plugins/withExcludeDuplicateDeps",
       "expo-image",
       "@react-native-firebase/app",
-      "@react-native-firebase/messaging"
+      "@react-native-firebase/messaging",
+      "expo-status-bar"
     ],
     "experiments": {
       "typedRoutes": true,

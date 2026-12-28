@@ -1,5 +1,5 @@
-import { View, Text } from "react-native";
-import React, { useState } from "react";
+import { View } from "react-native";
+import { useState } from "react";
 import ActionSheet, {
   SheetManager,
   SheetProps,
@@ -8,7 +8,6 @@ import CustomInput from "@components/CustomInput";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import CustomButton from "@components/CustomButton";
 import { useTheme } from "@react-navigation/native";
-import { ButtonText } from "@components/ui/button";
 
 import { SHEET_CLOSE_ANIMATION, SHEET_OPEN_ANIMATION } from "./animation";
 
@@ -40,9 +39,8 @@ const AddCategorySheet = (props: SheetProps<"add-category-sheet">) => {
               });
             }}
             style={{ marginBottom: inset.bottom + 15 }}
-          >
-            <ButtonText className="color-white">Save</ButtonText>
-          </CustomButton>
+            label="Save"
+          />
         </View>
       }
     >

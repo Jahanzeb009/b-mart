@@ -13,7 +13,6 @@ import CustomInput from "@components/CustomInput";
 import CustomButton from "@components/CustomButton";
 import { Text } from "@components/ui/text";
 import { Heading } from "@components/ui/heading";
-import { ButtonText } from "@components/ui/button";
 import { supabase } from "@src/network/supabase";
 
 const EMAIL_DOMAIN = "@bmart.com";
@@ -54,7 +53,7 @@ const Login = () => {
       <Stack.Screen options={{ headerShown: false }} />
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : undefined}
-        style={{ flex: 1, backgroundColor:colors.background }}
+        style={{ flex: 1, backgroundColor: colors.background }}
         className="w-full md:w-1/2 max-w-[600] self-center"
       >
         <View
@@ -104,10 +103,9 @@ const Login = () => {
           <CustomButton
             onPress={onSubmit}
             loading={loading}
-            style={{ marginTop: 8, }}
-          >
-            <ButtonText className="color-white">Login</ButtonText>
-          </CustomButton>
+            style={{ marginTop: 8 }}
+            label="Login"
+          />
         </View>
       </KeyboardAvoidingView>
     </>

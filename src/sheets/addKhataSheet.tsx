@@ -1,6 +1,6 @@
 import { useTheme } from "@react-navigation/native";
 import { useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Alert, TouchableOpacity, View } from "react-native";
+import { Alert, TextInputInstance, TouchableOpacity } from "react-native";
 import ActionSheet, {
   ScrollView,
   SheetManager,
@@ -10,11 +10,10 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Heading } from "../components/ui/heading";
 import { VStack } from "../components/ui/vstack";
 import CustomInput from "../components/CustomInput";
-import { Banknote, FileText, User } from "lucide-react-native";
+import { FileText, User } from "lucide-react-native";
 import { formatAmount, parseKhata } from "../helper";
 import CalcGhostText, { CALC_FONT } from "../components/Khata/CalcGhostText";
 import { HStack } from "../components/ui/hstack";
-import { Button, ButtonText } from "../components/ui/button";
 import { sendKhataPush } from "../network/push";
 import { createKhata, updateKhata } from "../network";
 import {
@@ -26,6 +25,7 @@ import { Text } from "../components/ui/text";
 
 import { SHEET_CLOSE_ANIMATION, SHEET_OPEN_ANIMATION } from "./animation";
 import { formatCurrency } from "../utils";
+import CustomButton from "../components/CustomButton";
 
 const AddKhataSheet = (props: SheetProps<"add-khata-sheet">) => {
   const { colors } = useTheme();
@@ -50,7 +50,7 @@ const AddKhataSheet = (props: SheetProps<"add-khata-sheet">) => {
 
   const inputRefs = useRef<Record<string, any>>({});
 
-  const getRef = (name: string) => (ref: any) => {
+  const setInputRef = (name: string) => (ref: TextInputInstance) => {
     inputRefs.current[name] = ref;
   };
   const inset = useSafeAreaInsets();
@@ -168,22 +168,23 @@ const AddKhataSheet = (props: SheetProps<"add-khata-sheet">) => {
           >
             {isEditMode ? "Update Khata Entry" : "New Khata Entry"}
           </Heading>
-          {+totalAmount > 0 && (
-            <Heading
-              size="2xl"
-              className="mt-2 text-typography-950"
-              style={{ color: colors.primary }}
-            >
-              {formatCurrency(+totalAmount, true)}
-            </Heading>
-          )}
+          <Heading
+            size="2xl"
+            className="mt-2 text-typography-950"
+            style={{
+              color: colors.primary,
+              opacity: +totalAmount !== 0 ? 1 : 0,
+            }}
+          >
+            {formatCurrency(+totalAmount, true)}
+          </Heading>
         </HStack>
 
         <VStack className="gap-2 mt-5">
           {/* Customer Name */}
           {/* <View> */}
           <CustomInput
-            ref={getRef("cust_name")}
+            ref={setInputRef("cust_name")}
             label="Customer Name"
             // suggestions={uniqueCustNames.filter((n) =>
             //   n.toLowerCase().includes(userInput.cust_name.toLowerCase()),
@@ -250,18 +251,9 @@ const AddKhataSheet = (props: SheetProps<"add-khata-sheet">) => {
               )} */}
           {/* </View> */}
 
-          {/* Total Amount */}
-          {/* <CustomInput
-            label="Total Amount"
-            placeholder="0"
-            value={totalAmount}
-            editable={false}
-            leftIcon={<Banknote color={colors.text} />}
-          /> */}
-
           {/* Description */}
           <CustomInput
-            ref={getRef("cust_desc")}
+            ref={setInputRef("cust_desc")}
             label="Description"
             multiline
             allowFontScaling={false}
@@ -281,37 +273,21 @@ const AddKhataSheet = (props: SheetProps<"add-khata-sheet">) => {
         </VStack>
 
         {/* footer button */}
-        <HStack className="justify-end gap-3 mt-6">
-          <Button
+        <HStack className="justify-end gap-3 mb-3 mt-3">
+          <CustomButton
+            label="Cancel"
             variant="outline"
-            action="secondary"
             onPress={onClose}
-            size="md"
-            className="rounded-lg"
-            style={{ borderColor: colors.border }}
-          >
-            <ButtonText style={{ color: colors.text }}>Cancel</ButtonText>
-          </Button>
-          <Button
-            action="primary"
+            textStyle={{ color: colors.text }}
+          />
+          <CustomButton
+            label={isEditMode ? "Update Entry" : "Save Entry"}
             onPress={handleSave}
-            isDisabled={
-              !userInput.cust_name.trim() ||
-              !userInput.description.trim() ||
-              isSaving
+            loading={isSaving}
+            disabled={
+              !userInput.cust_name.trim() || !userInput.description.trim()
             }
-            size="md"
-            className="rounded-lg"
-            style={{ backgroundColor: colors.primary }}
-          >
-            {isSaving ? (
-              <ActivityIndicator color="#fff" size="small" />
-            ) : (
-              <ButtonText style={{ color: "white" }}>
-                {isEditMode ? "Update Entry" : "Save Entry"}
-              </ButtonText>
-            )}
-          </Button>
+          />
         </HStack>
       </KeyboardAwareScrollView>
       {isCustInputFocused && (

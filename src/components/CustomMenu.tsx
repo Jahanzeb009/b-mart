@@ -1,31 +1,11 @@
-import {
-  MenuAction,
-  MenuComponentRef,
-  MenuView,
-} from "@react-native-menu/menu";
-import { forwardRef } from "react";
+import { MenuComponentProps, MenuView } from "@expo/ui/community/menu";
 
-const MenuItem = forwardRef<
-  MenuComponentRef,
-  {
-    data: MenuAction[];
-    title?: string;
-    onValueSelect?: (value: string) => void;
-    children: React.ReactNode;
-  }
->(({ title, data, onValueSelect, children }, ref) => {
+const MenuItem = ({ children, style, ...rest }: MenuComponentProps) => {
   return (
-    <MenuView
-      ref={ref}
-      title={title}
-      // themeVariant=""
-      onPressAction={({ nativeEvent }) => onValueSelect?.(nativeEvent.event)}
-      actions={data}
-      shouldOpenOnLongPress={false}
-    >
+    <MenuView style={style} {...rest}>
       {children}
     </MenuView>
   );
-});
+};
 
 export default MenuItem;

@@ -3,12 +3,10 @@ import { router, Stack } from "expo-router";
 import { useEffect, useState } from "react";
 import { useAppDock } from "@src/dock";
 import { Alert, View } from "react-native";
-import NativeSlider from "@components/NativeSlider";
 import { LogOut, Timer, UserCircle2 } from "lucide-react-native";
 import CustomButton from "@components/CustomButton";
 import { Text } from "@components/ui/text";
 import { Heading } from "@components/ui/heading";
-import { ButtonText } from "@components/ui/button";
 import { ensureSession, supabase } from "@src/network/supabase";
 import { getFcmToken, unregisterDeviceToken } from "@src/network/fcm";
 import {
@@ -17,6 +15,7 @@ import {
   KHATA_UNDO_STEP_SEC,
   useKhataUndoDelay,
 } from "@src/hooks/useKhataUndoDelay";
+import Slider from "@/src/components/Slider";
 
 const EMAIL_DOMAIN = "@bmart.com";
 
@@ -115,7 +114,9 @@ const Profile = () => {
               marginBottom: 8,
             }}
           >
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+            <View
+              style={{ flexDirection: "row", alignItems: "center", gap: 8 }}
+            >
               <Timer size={18} color={colors.primary} />
               <Text size="md" bold style={{ color: colors.text }}>
                 Khata undo delay
@@ -125,12 +126,15 @@ const Profile = () => {
               {seconds}s
             </Text>
           </View>
-          <Text size="xs" style={{ color: colors.text + "80", marginBottom: 12 }}>
+          <Text
+            size="xs"
+            style={{ color: colors.text + "80", marginBottom: 12 }}
+          >
             After you tap the tick, wait this long before the change is saved.
           </Text>
-          <NativeSlider
-            min={KHATA_UNDO_MIN_SEC}
-            max={KHATA_UNDO_MAX_SEC}
+          <Slider
+            minimumValue={KHATA_UNDO_MIN_SEC}
+            maximumValue={KHATA_UNDO_MAX_SEC}
             step={KHATA_UNDO_STEP_SEC}
             value={seconds}
             onValueChange={(value) => setDelaySeconds(value, false)}
@@ -158,16 +162,14 @@ const Profile = () => {
         <CustomButton
           onPress={onSignOut}
           loading={loading}
-          size="xl"
           style={{
             backgroundColor: "#ef4444",
             borderRadius: 12,
             height: 52,
           }}
-        >
-          <LogOut size={20} color="white" />
-          <ButtonText className="color-white">Sign out</ButtonText>
-        </CustomButton>
+          label="Sign out"
+          icon={<LogOut size={20} color="white" />}
+        />
       </View>
     </>
   );

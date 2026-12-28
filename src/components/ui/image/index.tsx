@@ -4,7 +4,7 @@ import { ActivityIndicator, Platform, StyleSheet } from "react-native";
 import { tva } from "@gluestack-ui/utils/nativewind-utils";
 import type { VariantProps } from "@gluestack-ui/utils/nativewind-utils";
 import { Image as ExpoImage } from "expo-image";
-import FastImage from "@d11/react-native-fast-image";
+// import FastImage from "@d11/react-native-fast-image";
 import { useTheme } from "@react-navigation/native";
 import { Box } from "../box";
 
@@ -28,7 +28,8 @@ const imageStyle = tva({
 });
 
 const UIImage = createImage({
-  Root: FastImage,
+  // Root: FastImage,
+  Root: ExpoImage,
 });
 
 type ImageProps = VariantProps<typeof imageStyle> &
