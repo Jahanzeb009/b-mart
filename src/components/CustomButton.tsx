@@ -39,9 +39,13 @@ const CustomButton = ({
 
   const variants: Record<
     ButtonVariant,
-    { background: string; border?: string; content: string }
+    { background: string; border: string; content: string }
   > = {
-    solid: { background: colors.primary, content: "#fff" },
+    solid: {
+      background: colors.primary,
+      border: "transparent",
+      content: "#fff",
+    },
     outline: {
       background: "transparent",
       border: colors.border,
