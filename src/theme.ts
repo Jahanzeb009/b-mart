@@ -62,9 +62,9 @@ export const Dark = {
   fonts: navFonts,
   colors: {
     ...DarkTheme.colors,
-    background: "#161B22",
-    border: "#334155",
-    card: "#222A35",
+    background: "#000000",
+    border: "#404040",
+    card: "#181818",
     notification: "#ff453a",
     primary: BRAND_BLUE,
     text: "#F2F4F8",

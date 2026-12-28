@@ -52,9 +52,9 @@ export const ChipsContainer = forwardRef<
               style={{
                 backgroundColor: isSelected
                   ? colors.primary
-                  : colors.border,
+                  : colors.card,
                 borderWidth: 1,
-                borderColor: isSelected ? colors.primary : "transparent",
+                borderColor: isSelected ? colors.primary :colors.border,
               }}
             >
               <Text
