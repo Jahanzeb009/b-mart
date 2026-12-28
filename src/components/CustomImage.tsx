@@ -25,6 +25,7 @@ const CustomImage = ({
   onPress,
   style,
   imageStyle,
+  blurRadius
 }: Props) => {
   const [isLoading, setIsLoading] = useState(false);
   const { colors } = useTheme();
@@ -46,6 +47,7 @@ const CustomImage = ({
       {/* <FastImage */}
       <Image
         source={source}
+        blurRadius={blurRadius}
         onLoadStart={() => setIsLoading(true)}
         onLoadEnd={() => setIsLoading(false)}
         style={[StyleSheet.absoluteFill, imageStyle]}

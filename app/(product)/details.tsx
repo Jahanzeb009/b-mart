@@ -36,6 +36,8 @@ const ProductDetails = () => {
     null,
   );
 
+  const [isImageViewOpen, setIsImageViewOpen] = useState(false);
+
   const product = useLocalSearchParams() as unknown as ProductTypes & {
     categories: string | ProductCategoryTypes[];
   };
@@ -45,6 +47,7 @@ const ProductDetails = () => {
     m: ReturnType<typeof measure>,
   ) => {
     if (!image || !m) return;
+    setIsImageViewOpen(true);
     setViewerSource({
       image,
       pageX: m.pageX,
@@ -155,8 +158,12 @@ const ProductDetails = () => {
                       : require("../../assets/images/icon_grey.png")
                   }
                   resizeMode="cover"
+                  blurRadius={isImageViewOpen ? 20 : 0}
                   onPress={(m) => openViewer(product?.image, m)}
-                  style={{ height: 400, borderRadius: 0 }}
+                  style={{
+                    height: 400,
+                    borderRadius: 0,
+                  }}
                 />
               </View>
               {/* Content */}
@@ -317,7 +324,10 @@ const ProductDetails = () => {
         </BlurTargetView>
         <ImageViewer
           source={viewerSource}
-          onClose={() => setViewerSource(null)}
+          onClose={() => {
+            setViewerSource(null);
+            setIsImageViewOpen(false);
+          }}
           blurTarget={blurTargetRef}
         />
       </View>
