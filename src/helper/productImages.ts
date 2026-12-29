@@ -1,5 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { Image, type ImageSource } from "expo-image";
+import { File } from "expo-file-system";
+import { Image, type ImageRef, type ImageSource } from "expo-image";
+import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import { Platform } from "react-native";
 
 /**
@@ -10,7 +12,7 @@ import { Platform } from "react-native";
  */
 type Entry = { hash?: string; thumb?: boolean };
 
-const STORAGE_KEY = "@product_images";
+const STORAGE_KEY = "@product_images_jpeg";
 const MAX_ENTRIES = 1000;
 /** Longest side in pixels; a card is about half a phone screen wide. */
 const THUMB_SIZE = 540;
@@ -23,7 +25,7 @@ const queue = new Set<string>();
 let timer: ReturnType<typeof setTimeout> | undefined;
 let working = false;
 
-const thumbKey = (url: string) => `thumb${THUMB_SIZE}:${url}`;
+const thumbKey = (url: string) => `thumb-jpeg-${THUMB_SIZE}:${url}`;
 
 // Starts when the app loads, so it is normally ready before the first card.
 const restored = enabled
@@ -42,6 +44,29 @@ const schedule = () => {
   timer = setTimeout(processQueue, IDLE_MS);
 };
 
+/**
+ * `writeToCacheAsync` stores an image as PNG, which is about eight times larger
+ * and slower to open for photos, so it is given a JPEG file instead.
+ */
+const cacheAsJpeg = async (image: ImageRef, key: string) => {
+  const context = ImageManipulator.manipulate(image);
+  const rendered = await context.renderAsync();
+  try {
+    const { uri } = await rendered.saveAsync({
+      format: SaveFormat.JPEG,
+      compress: 0.8,
+    });
+    try {
+      await Image.writeToCacheAsync(uri, key);
+    } finally {
+      new File(uri).delete();
+    }
+  } finally {
+    rendered.release();
+    context.release();
+  }
+};
+
 const makeEntry = async (url: string): Promise<Entry> => {
   // Comes from the disk cache if the card already loaded it.
   const small = await Image.loadAsync(
@@ -50,7 +75,7 @@ const makeEntry = async (url: string): Promise<Entry> => {
   );
   try {
     const hash = await Image.generateThumbhashAsync(small);
-    await Image.writeToCacheAsync(small, thumbKey(url));
+    await cacheAsJpeg(small, thumbKey(url));
     return { hash, thumb: true };
   } finally {
     small.release();
