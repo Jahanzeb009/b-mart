@@ -22,14 +22,15 @@ import {
 import { Text } from "../ui/text";
 import { formatCurrency } from "@utils";
 import { KhataItemTypes } from "@types";
-import { useCallback, useEffect, useState } from "react";
+import { memo, useCallback, useEffect, useState } from "react";
 import { useTheme } from "@src/theme";
 import { calculateTotal } from "@helper";
 import { selectionAsync } from "expo-haptics";
 
 const COLLAPSED_LINES = 2;
 
-const KhataRenderItem = ({
+/** Memoised: pass stable callbacks, or every row renders on each change. */
+const KhataRenderItem = memo(({
   item,
   editMode,
   isSelected,
@@ -43,18 +44,16 @@ const KhataRenderItem = ({
   onCancelPending,
 }: {
   item: KhataItemTypes;
-  index: number;
   editMode: boolean;
-  totalCount: number;
   isSelected: boolean;
-  onSelect: () => void;
-  onLongPress: () => void;
-  onPress: () => void;
+  onSelect: (id: string) => void;
+  onLongPress: (id: string) => void;
+  onPress: (item: KhataItemTypes) => void;
   pendingTarget?: boolean;
   pendingStartedAt?: number;
   pendingDelayMs: number;
-  onTogglePending: (targetValue: boolean) => void;
-  onCancelPending: () => void;
+  onTogglePending: (id: string, targetValue: boolean) => void;
+  onCancelPending: (id: string) => void;
 }) => {
   const [expanded, setExpanded] = useState(false);
   const [lineCount, setLineCount] = useState(0);
@@ -112,9 +111,9 @@ const KhataRenderItem = ({
         }}
         onPress={() => {
           if (editMode) {
-            onSelect();
+            onSelect(item.id);
           } else {
-            onPress();
+            onPress(item);
           }
         }}
         onPressIn={() => {
@@ -126,7 +125,7 @@ const KhataRenderItem = ({
         delayLongPress={500}
         onLongPress={() => {
           if (!editMode) {
-            onLongPress();
+            onLongPress(item.id);
           }
         }}
       >
@@ -156,11 +155,11 @@ const KhataRenderItem = ({
             <UndoPill
               startedAt={pendingStartedAt}
               delayMs={pendingDelayMs}
-              onPress={onCancelPending}
+              onPress={() => onCancelPending(item.id)}
             />
           ) : (
             <Pressable
-              onPress={() => onTogglePending(!is_completed)}
+              onPress={() => onTogglePending(item.id, !is_completed)}
               style={styles.checkHit}
               hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
             >
@@ -239,7 +238,7 @@ const KhataRenderItem = ({
               onPress={() => {
                 selectionAsync();
                 if (editMode) {
-                  onSelect();
+                  onSelect(item.id);
                   return;
                 }
                 setExpanded((pre) => !pre);
@@ -267,7 +266,9 @@ const KhataRenderItem = ({
       </Pressable>
     </Animated.View>
   );
-};
+});
+
+KhataRenderItem.displayName = "KhataRenderItem";
 
 const UndoPill = ({
   startedAt,

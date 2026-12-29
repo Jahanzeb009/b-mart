@@ -275,13 +275,12 @@ const Home = () => {
   }, [selectedIds, removeRows]);
 
   const renderProduct = useCallback(
-    ({ item, index }: { item: ProductTypes; index: number }) => {
+    // No `key` here: it would make the list rebuild cards instead of re-using them.
+    ({ item }: { item: ProductTypes }) => {
       return (
         <ProductRenderItem
-          key={item.id.toString()}
           item={item}
           categories={categories}
-          index={index}
           isEditingMode={isEditingMode}
           isSelected={selectedIds.has(item.id)}
           onPress={toggleSelect}
@@ -483,6 +482,7 @@ const Home = () => {
               ListHeaderComponent={listHeader}
               ListEmptyComponent={renderEmptyState}
               estimatedItemSize={280}
+              drawDistance={600}
               extraData={isEditingMode ? selectedIds : undefined}
               scrollEventThrottle={16}
               keyboardShouldPersistTaps="handled"
@@ -507,9 +507,11 @@ const Home = () => {
               renderEmptyState()
             ) : (
               <VStack className="flex-wrap flex-row">
-                {filterData.map((item, index) =>
-                  renderProduct({ item, index }),
-                )}
+                {filterData.map((item) => (
+                  <React.Fragment key={item.id}>
+                    {renderProduct({ item })}
+                  </React.Fragment>
+                ))}
               </VStack>
             )}
           </ScrollView>

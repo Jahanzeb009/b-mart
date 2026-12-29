@@ -1,28 +1,38 @@
 import { ProductCategoryTypes, ProductTypes } from "@types";
 import { formatCurrency } from "@utils";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import { useTheme } from "@src/theme";
+import { FONT, useTheme } from "@src/theme";
+import {
+  getProductImage,
+  rememberProductImage,
+} from "@src/helper/productImages";
+import { Image } from "expo-image";
 import { router } from "expo-router";
-import { memo, useCallback } from "react";
+import { memo, useEffect } from "react";
 import * as Haptics from "expo-haptics";
-import { Image } from "./ui/image";
-import { Text } from "./ui/text";
-import { Heading } from "./ui/heading";
-import { Card } from "./ui/card";
-import { HStack } from "./ui/hstack";
-import { VStack } from "./ui/vstack";
-import { Pressable } from "./ui/pressable";
-import { Box } from "./ui/box";
+import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 
 const getMarginPercent = (invoice: number, mrp: number) => {
   if (!invoice || !mrp || invoice <= 0) return 0;
   return Math.round(((mrp - invoice) / invoice) * 100);
 };
 
+const getBadgeColor = (percent: number) =>
+  percent >= 10 ? "#16a34a" : percent >= 5 ? "#ca8a04" : "#ea580c";
+
+const NO_IMAGE = require("../../assets/images/icon_grey.png");
+
+/** The web grid is responsive; native columns come from the list. */
+const WEB_COLUMNS =
+  Platform.OS === "web" ? "lg:w-1/5 md:w-1/4 sm:w-1/3 w-1/2" : undefined;
+
+/**
+ * Plain views and static styles on purpose: this is mounted and re-used while
+ * the list scrolls, and every styled wrapper costs time in each card.
+ */
 export const ProductRenderItem = memo(
   ({
     item,
-    index,
     onLongPress,
     isEditingMode,
     onPress,
@@ -30,7 +40,6 @@ export const ProductRenderItem = memo(
     categories = [],
   }: {
     item: ProductTypes;
-    index: number;
     isEditingMode: boolean;
     onLongPress: (item: ProductTypes) => void;
     onPress: (id: string) => void;
@@ -44,8 +53,16 @@ export const ProductRenderItem = memo(
     const margin = Math.abs(mrp - invoice);
     const marginPercent = getMarginPercent(invoice, mrp);
     const category = categories?.find((c) => c.id === item.category_id);
+    const photo = item.image ? getProductImage(item.image) : null;
 
-    const handlePress = useCallback(() => {
+    useEffect(() => {
+      if (item.image) rememberProductImage(item.image);
+    }, [item.image]);
+
+    const text = { color: colors.text };
+    const label = { color: colors.text + "70" };
+
+    const handlePress = () => {
       if (isEditingMode) {
         onPress?.(item.id);
         return;
@@ -63,189 +80,219 @@ export const ProductRenderItem = memo(
           updated_at: item.updated_at,
         },
       });
-    }, [isEditingMode, item, categories, onPress]);
+    };
 
-    return (
-      <VStack className="android:w-full ios:w-full overflow-hidden lg:w-1/5 md:w-1/4 sm:w-1/3 w-1/2">
-        <Card
-          variant="filled"
-          key={index}
-          className="p-0 m-[5px] overflow-hidden rounded-xl"
-          style={{
-            borderWidth: 1,
-            borderColor: colors.border,
-            backgroundColor: colors.card,
-          }}
-        >
-          <Pressable onLongPress={()=>onLongPress(item)} onPress={handlePress}>
-            {/* Image with overlays */}
-            <Box className="relative">
-              <Image
-                source={
-                  item.image
-                    ? { uri: item.image } //getOptimizedImageUrl(item.image, 10) }
-                    : require("../../assets/images/icon_grey.png")
-                }
-                className="w-full"
-                alt="image"
-                resizeMode="cover"
-                onError={(e) =>
-                  console.log("image error -> ", e?.nativeEvent?.error)
-                }
-                style={{ width: "100%", aspectRatio: 1 }}
-              />
+    const card = (
+      <Pressable
+        onLongPress={() => onLongPress(item)}
+        onPress={handlePress}
+        style={[
+          styles.card,
+          { borderColor: colors.border, backgroundColor: colors.card },
+        ]}
+      >
+        <View>
+          <Image
+            source={photo ? photo.source : NO_IMAGE}
+            placeholder={photo?.placeholder}
+            placeholderContentFit="cover"
+            contentFit="cover"
+            // Clears the previous product's photo when the card is re-used.
+            recyclingKey={item.id}
+            cachePolicy="memory-disk"
+            onError={(e) => console.log("image error -> ", e.error)}
+            alt={item.name}
+            style={[styles.image, { backgroundColor: colors.border }]}
+          />
 
-              {/* Margin badge */}
-              {marginPercent > 0 && (
-                <Box
-                  className="absolute top-2 right-2 rounded-full px-2 py-0.5"
-                  style={{
-                    backgroundColor:
-                      marginPercent >= 10
-                        ? "#16a34a"
-                        : marginPercent >= 5
-                          ? "#ca8a04"
-                          : "#ea580c",
-                  }}
-                >
-                  <Text className="text-xs font-bold" style={{ color: "#fff" }}>
-                    +{marginPercent}%
-                  </Text>
-                </Box>
-              )}
+          {marginPercent > 0 && (
+            <View
+              style={[
+                styles.badge,
+                { backgroundColor: getBadgeColor(marginPercent) },
+              ]}
+            >
+              <Text style={styles.badgeText}>+{marginPercent}%</Text>
+            </View>
+          )}
 
-              {/* Category pill */}
-              {category && (
-                <Box
-                  className="absolute bottom-2 left-2 rounded-full px-2.5 py-0.5"
-                  style={{ backgroundColor: dark ? "#000b" : "#fffb" }}
-                >
-                  <Text
-                    className="text-[10px] capitalize font-medium"
-                    style={{ color: colors.text }}
-                  >
-                    {category.name}
-                  </Text>
-                </Box>
-              )}
-            </Box>
+          {category && (
+            <View
+              style={[
+                styles.category,
+                { backgroundColor: dark ? "#000b" : "#fffb" },
+              ]}
+            >
+              <Text style={[styles.categoryText, text]}>{category.name}</Text>
+            </View>
+          )}
+        </View>
 
-            {/* Info */}
-            <Box className="p-3 gap-2">
-              <Heading
-                size="sm"
-                style={{ color: colors.text }}
-                numberOfLines={1}
-              >
-                {item.name}
-              </Heading>
+        <View style={styles.info}>
+          <Text style={[styles.name, text]} numberOfLines={1}>
+            {item.name}
+          </Text>
 
-              <HStack className="justify-between items-center">
-                <VStack>
-                  <Text
-                    className="text-[10px]"
-                    style={{ color: colors.text + "70" }}
-                  >
-                    Invoice
-                  </Text>
-                  <Text
-                    className="text-sm font-semibold"
-                    style={{ color: colors.text }}
-                  >
-                    {formatCurrency(invoice)}
-                  </Text>
-                </VStack>
+          <View style={styles.prices}>
+            <View>
+              <Text style={[styles.label, label]}>Invoice</Text>
+              <Text style={[styles.price, text]}>
+                {formatCurrency(invoice)}
+              </Text>
+            </View>
+            <View
+              style={[styles.separator, { backgroundColor: colors.border }]}
+            />
+            <View style={styles.mrp}>
+              <Text style={[styles.label, label]}>MRP</Text>
+              <Text style={[styles.price, text]}>{formatCurrency(mrp)}</Text>
+            </View>
+          </View>
 
-                <Box
-                  style={{
-                    width: 1,
-                    height: 20,
-                    backgroundColor: colors.border,
-                  }}
-                />
+          {margin > 0 && (
+            <View style={styles.profit}>
+              <Text style={styles.profitText}>
+                Profit: {formatCurrency(margin)}
+              </Text>
+            </View>
+          )}
+        </View>
 
-                <VStack className="items-end">
-                  <Text
-                    className="text-[10px]"
-                    style={{ color: colors.text + "70" }}
-                  >
-                    MRP
-                  </Text>
-                  <Text
-                    className="text-sm font-semibold"
-                    style={{ color: colors.text }}
-                  >
-                    {formatCurrency(mrp)}
-                  </Text>
-                </VStack>
-              </HStack>
-
-              {/* Profit row */}
-              {margin > 0 && (
-                <Box
-                  className="rounded-lg px-2 py-1.5 border"
-                  style={{
-                    borderColor: "#22c55e",
-                    backgroundColor: "#22c55e30",
-                  }}
-                >
-                  <Text
-                    className="text-xs text-center font-semibold"
-                    style={{ color: "#22c55e" }}
-                  >
-                    Profit: {formatCurrency(margin)}
-                  </Text>
-                </Box>
-              )}
-            </Box>
-
-            {/* Selection overlay */}
-            {isEditingMode && (
-              <Box
-                pointerEvents="none"
-                className="absolute top-0 right-0 bottom-0 left-0 p-2.5 items-end"
-                style={{
+        {isEditingMode && (
+          <View
+            style={[
+              styles.overlay,
+              {
+                backgroundColor: isSelected
+                  ? dark
+                    ? "#409cff25"
+                    : "#007aff18"
+                  : dark
+                    ? "#0008"
+                    : "#fff8",
+                borderWidth: isSelected ? 2 : 0,
+                borderColor: colors.primary,
+              },
+            ]}
+          >
+            <View
+              style={[
+                styles.check,
+                {
                   backgroundColor: isSelected
-                    ? dark
-                      ? "#409cff25"
-                      : "#007aff18"
+                    ? colors.primary
                     : dark
                       ? "#0008"
                       : "#fff8",
-                  borderWidth: isSelected ? 2 : 0,
-                  borderColor: colors.primary,
-                  borderRadius: 12,
-                }}
-              >
-                <Box
-                  className="rounded-full items-center justify-center"
-                  style={{
-                    width: 26,
-                    height: 26,
-                    backgroundColor: isSelected
-                      ? colors.primary
-                      : dark
-                        ? "#0008"
-                        : "#fff8",
-                    borderWidth: isSelected ? 0 : 2,
-                    borderColor: isSelected
-                      ? "transparent"
-                      : colors.text + "50",
-                  }}
-                >
-                  {isSelected && (
-                    <MaterialCommunityIcons
-                      size={16}
-                      color="#fff"
-                      name="check"
-                    />
-                  )}
-                </Box>
-              </Box>
-            )}
-          </Pressable>
-        </Card>
-      </VStack>
+                  borderWidth: isSelected ? 0 : 2,
+                  borderColor: isSelected ? "transparent" : colors.text + "50",
+                },
+              ]}
+            >
+              {isSelected && (
+                <MaterialCommunityIcons size={16} color="#fff" name="check" />
+              )}
+            </View>
+          </View>
+        )}
+      </Pressable>
     );
+
+    return WEB_COLUMNS ? <View className={WEB_COLUMNS}>{card}</View> : card;
   },
 );
+
+ProductRenderItem.displayName = "ProductRenderItem";
+
+/** The app's rem, as in the NativeWind classes used elsewhere. */
+const REM = Platform.OS === "web" ? 16 : 14;
+
+const styles = StyleSheet.create({
+  card: {
+    margin: 5,
+    borderWidth: 1,
+    borderRadius: 0.75 * REM,
+    overflow: "hidden",
+  },
+  image: { width: "100%", aspectRatio: 1 },
+  badge: {
+    position: "absolute",
+    top: 0.5 * REM,
+    right: 0.5 * REM,
+    borderRadius: 999,
+    paddingHorizontal: 0.5 * REM,
+    paddingVertical: 0.125 * REM,
+  },
+  badgeText: {
+    color: "#fff",
+    fontFamily: FONT.regular,
+    fontWeight: "700",
+    fontSize: 0.75 * REM,
+    lineHeight: 1 * REM,
+  },
+  category: {
+    position: "absolute",
+    bottom: 0.5 * REM,
+    left: 0.5 * REM,
+    borderRadius: 999,
+    paddingHorizontal: 0.625 * REM,
+    paddingVertical: 0.125 * REM,
+  },
+  categoryText: {
+    fontFamily: FONT.regular,
+    fontWeight: "500",
+    fontSize: 10,
+    textTransform: "capitalize",
+  },
+  info: { padding: 0.75 * REM, gap: 0.5 * REM },
+  name: {
+    fontFamily: FONT.bold,
+    fontWeight: "700",
+    fontSize: 1 * REM,
+    lineHeight: 1.5 * REM,
+  },
+  prices: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  mrp: { alignItems: "flex-end" },
+  label: { fontFamily: FONT.regular, fontSize: 10 },
+  price: {
+    fontFamily: FONT.regular,
+    fontWeight: "600",
+    fontSize: 0.875 * REM,
+    lineHeight: 1.25 * REM,
+  },
+  separator: { width: 1, height: 20 },
+  profit: {
+    borderRadius: 0.5 * REM,
+    borderWidth: 1,
+    borderColor: "#22c55e",
+    backgroundColor: "#22c55e30",
+    paddingHorizontal: 0.5 * REM,
+    paddingVertical: 0.375 * REM,
+  },
+  profitText: {
+    color: "#22c55e",
+    fontFamily: FONT.regular,
+    fontWeight: "600",
+    fontSize: 0.75 * REM,
+    lineHeight: 1 * REM,
+    textAlign: "center",
+  },
+  overlay: {
+    ...StyleSheet.absoluteFill,
+    padding: 0.625 * REM,
+    alignItems: "flex-end",
+    borderRadius: 12,
+    pointerEvents: "none",
+  },
+  check: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+});

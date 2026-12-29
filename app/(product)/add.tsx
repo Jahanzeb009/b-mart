@@ -150,7 +150,9 @@ const AddProductScreen = () => {
           filename: `${params.id}.png`,
         });
 
-        if (url) product_image_url = url;
+        // The file name stays the same, so without this the old photo would
+        // keep coming from the image cache.
+        if (url) product_image_url = `${url}?v=${Date.now()}`;
       }
 
       const attachments = [];

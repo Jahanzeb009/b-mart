@@ -237,6 +237,16 @@ const KhataList = () => {
     setSelectedIds(new Set([id]));
   }, []);
 
+  const handleOpen = useCallback(
+    (item: KhataItemTypes) => {
+      Haptics.selectionAsync();
+      SheetManager.show("add-khata-sheet", {
+        payload: { item, uniqueCustNames: Array.from(custNames) },
+      });
+    },
+    [custNames],
+  );
+
   const handleCancelEditMode = useCallback(() => {
     setEditMode(false);
     setSelectedIds(new Set());
@@ -410,30 +420,21 @@ const KhataList = () => {
             stickySectionHeadersEnabled
             removeClippedSubviews={false}
             extraData={{ editMode, selectedIds, pendingToggles, delayMs }}
-            renderItem={({ item, index, section }) => {
+            renderItem={({ item }) => {
               const pending = pendingToggles.get(item.id);
               return (
                 <KhataRenderItem
                   item={item}
-                  index={index}
-                  totalCount={section.data.length}
                   editMode={editMode}
                   isSelected={selectedIds.has(item.id)}
-                  onSelect={() => toggleSelect(item.id)}
-                  onLongPress={() => handleEnterEditMode(item.id)}
-                  onPress={() => {
-                    Haptics.selectionAsync();
-                    SheetManager.show("add-khata-sheet", {
-                      payload: { item, uniqueCustNames: Array.from(custNames) },
-                    });
-                  }}
+                  onSelect={toggleSelect}
+                  onLongPress={handleEnterEditMode}
+                  onPress={handleOpen}
                   pendingTarget={pending?.targetValue}
                   pendingStartedAt={pending?.startedAt}
                   pendingDelayMs={delayMs}
-                  onTogglePending={(target) =>
-                    handleTogglePending(item.id, target)
-                  }
-                  onCancelPending={() => handleCancelPending(item.id)}
+                  onTogglePending={handleTogglePending}
+                  onCancelPending={handleCancelPending}
                 />
               );
             }}
