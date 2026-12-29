@@ -2,9 +2,13 @@ import { ProductCategoryTypes, ProductTypes } from "@types";
 import { formatCurrency } from "@utils";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { FONT, useTheme } from "@src/theme";
+import {
+  getProductImage,
+  rememberProductImage,
+} from "@src/helper/productImages";
 import { Image } from "expo-image";
 import { router } from "expo-router";
-import { memo } from "react";
+import { memo, useEffect } from "react";
 import * as Haptics from "expo-haptics";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 
@@ -49,6 +53,11 @@ export const ProductRenderItem = memo(
     const margin = Math.abs(mrp - invoice);
     const marginPercent = getMarginPercent(invoice, mrp);
     const category = categories?.find((c) => c.id === item.category_id);
+    const photo = item.image ? getProductImage(item.image) : null;
+
+    useEffect(() => {
+      if (item.image) rememberProductImage(item.image);
+    }, [item.image]);
 
     const text = { color: colors.text };
     const label = { color: colors.text + "70" };
@@ -84,7 +93,9 @@ export const ProductRenderItem = memo(
       >
         <View>
           <Image
-            source={item.image ? { uri: item.image } : NO_IMAGE}
+            source={photo ? photo.source : NO_IMAGE}
+            placeholder={photo?.placeholder}
+            placeholderContentFit="cover"
             contentFit="cover"
             // Clears the previous product's photo when the card is re-used.
             recyclingKey={item.id}
