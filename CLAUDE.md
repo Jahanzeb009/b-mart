@@ -37,7 +37,7 @@ Tables `products`, `categories`, `khata`, `users`; bucket `product_images` (`<pr
 - Never put a `key` on or inside a FlashList item: it makes the list rebuild cards instead of re-using them.
 - `ProductRenderItem.tsx` uses plain views and `StyleSheet` on purpose; no gluestack/NativeWind wrappers or per-image state there.
 - `src/helper/productImages.ts` keeps every product photo on the phone in `cache/product_photos/`: the full photo and a 540 px `card-` copy for the list. File names come from the URL, so a changed URL is a new photo. `app/download-photos.tsx` downloads all of them once after login (flag `@product_photos_ready`); after that Home fetches only new ones and deletes unused ones. Not on web.
-- A replaced photo keeps its file name, so `add.tsx` adds `?v=<time>` to make the URL new.
+- Every main photo is uploaded under a new name (`photo-<time>.jpg`), so a replaced photo has a new URL. The old file stays in storage. Older photos still have `<id>.jpg?v=<time>` or `product_image.jpg` URLs.
 - Uploads are shrunk first by `src/helper/shrinkPhoto.ts` (longest side 1600 px, JPEG).
 - `KhataRenderItem` is memoised: pass stable callbacks.
 - `src/helper/savedRows.ts`: `add.tsx` hands a saved row straight to Home. In `useRealtimeTable`, syncs go by the newest server `updated_at`, never the phone's clock.

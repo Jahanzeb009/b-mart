@@ -42,6 +42,12 @@ import CustomImage from "@/src/components/CustomImage";
 import { MenuAction, NativeActionEvent } from "@expo/ui/community/menu";
 import CustomButton from "@/src/components/CustomButton";
 
+/**
+ * A new name for every main photo, so a replaced photo has a new URL. That is
+ * how phones know to fetch it. Extra attachments are named `<time>.jpg`.
+ */
+const newPhotoName = () => `photo-${Date.now()}.jpg`;
+
 const AddProductScreen = () => {
   const { colors } = useTheme();
 
@@ -151,13 +157,11 @@ const AddProductScreen = () => {
         const url = await uploadProductImage({
           product_id: params.id,
           base64,
-          filename: `${params.id}.jpg`,
+          filename: newPhotoName(),
         });
 
-        // The file name stays the same, so without this the old photo would
-        // keep coming from the image cache.
         if (url) {
-          product_image_url = `${url}?v=${Date.now()}`;
+          product_image_url = url;
           uploaded = base64;
         }
       }
@@ -256,8 +260,7 @@ const AddProductScreen = () => {
         const url = await uploadProductImage({
           product_id,
           base64,
-          filename: `product_image.jpg`,
-          // filename: `${product_id}.png`,
+          filename: newPhotoName(),
         });
         if (url) {
           product_image_url = url;
