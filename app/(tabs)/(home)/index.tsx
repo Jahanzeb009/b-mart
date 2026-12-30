@@ -63,6 +63,10 @@ const setupFuse = (data: ProductTypes[]) => {
   fuse = new Fuse(data, options);
 };
 
+// By default FlashList follows the product that was on top when the data
+// changes, so going back to "All" would land in the middle of the list.
+const KEEP_SCROLL_OFFSET = { disabled: true };
+
 const Home = () => {
   const { colors, dark } = useTheme();
 
@@ -111,7 +115,15 @@ const Home = () => {
   const flatRef = useRef<FlatList>(null);
   const ListRef = useRef<FlashListRef<ProductTypes[]> | null>(null);
   const ScrollViewRef = useRef<ScrollView | null>(null);
-  const userScrollAction = useRef(false);
+
+  // For a new filter or search, not for data that syncs in the background.
+  const scrollToTop = useCallback(() => {
+    if (Platform.OS === "web") {
+      ScrollViewRef.current?.scrollTo({ y: 0, animated: false });
+    } else {
+      ListRef.current?.scrollToOffset({ offset: 0, animated: false });
+    }
+  }, []);
 
   const toggleSelect = (id: string) => {
     Haptics.selectionAsync();
@@ -164,6 +176,7 @@ const Home = () => {
   // Debounced search function
   const debouncedSearch = useCallback(
     debounce((query) => {
+      scrollToTop();
       setQueryText(query);
     }, 250),
     [],
@@ -171,7 +184,6 @@ const Home = () => {
 
   // Handle text input change
   const handleSearchChange = (text: string) => {
-    userScrollAction.current = true;
     debouncedSearch(text);
   };
 
@@ -188,7 +200,7 @@ const Home = () => {
     let filtered = sortedProducts;
 
     // 1. Category filter
-    if (selectedCategory && selectedCategory.name !== "all") {
+    if (selectedCategory.name !== "all") {
       filtered = filtered.filter((p) => p.category_id === selectedCategory.id);
     }
 
@@ -201,16 +213,14 @@ const Home = () => {
     return filtered;
   }, [queryText, selectedCategory, sortedProducts]);
 
-  // Scroll to top only on user-driven actions (search/category change), not data refresh
-  useEffect(() => {
-    if (!userScrollAction.current) return;
-    userScrollAction.current = false;
-    if (Platform.OS === "web") {
-      ScrollViewRef.current?.scrollTo(0);
-    } else {
-      ListRef.current?.scrollToTop({ animated: true });
-    }
-  }, [queryText, selectedCategory]);
+  const onPressChip = useCallback(
+    (item: ProductCategoryTypes) => {
+      Haptics.selectionAsync();
+      scrollToTop();
+      setSelectedCategory(item);
+    },
+    [scrollToTop],
+  );
 
   const onPressFab = async () => {
     Haptics.selectionAsync();
@@ -344,15 +354,21 @@ const Home = () => {
         categories,
         selectedCategory,
         onPress(index) {
+          // The chips show "All" first, wherever it is in `categories`.
+          const { id, name } = categories[index];
+          const chips = categories.filter((c) => c.name !== "all");
           flatRef.current?.scrollToIndex({
-            index,
+            index: name === "all" ? 0 : chips.findIndex((c) => c.id === id) + 1,
             animated: true,
           });
         },
       },
     });
 
-    if (val) setSelectedCategory(val);
+    if (val) {
+      scrollToTop();
+      setSelectedCategory(val);
+    }
   };
 
   const listHeader = (
@@ -377,11 +393,7 @@ const Home = () => {
         ref={flatRef}
         categories={categories}
         selectedCategory={selectedCategory}
-        onPress={(item) => {
-          Haptics.selectionAsync();
-          userScrollAction.current = true;
-          setSelectedCategory(item);
-        }}
+        onPress={onPressChip}
       />
 
       {!isSyncing && totalProducts > 0 && (
@@ -498,6 +510,7 @@ const Home = () => {
               ListEmptyComponent={renderEmptyState}
               estimatedItemSize={280}
               drawDistance={600}
+              maintainVisibleContentPosition={KEEP_SCROLL_OFFSET}
               extraData={isEditingMode ? selectedIds : undefined}
               scrollEventThrottle={16}
               keyboardShouldPersistTaps="handled"
