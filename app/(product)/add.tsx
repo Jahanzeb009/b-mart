@@ -8,6 +8,7 @@ import {
   View,
 } from "react-native";
 import * as ImagePicker from "expo-image-picker";
+import { shrinkPhoto } from "@src/helper/shrinkPhoto";
 import { useEffect, useRef, useState } from "react";
 import { useTheme } from "@src/theme";
 import {
@@ -147,7 +148,7 @@ const AddProductScreen = () => {
         const url = await uploadProductImage({
           product_id: params.id,
           base64,
-          filename: `${params.id}.png`,
+          filename: `${params.id}.jpg`,
         });
 
         // The file name stays the same, so without this the old photo would
@@ -171,7 +172,7 @@ const AddProductScreen = () => {
           base64 = removeBase64String(base64);
         }
 
-        const filename = `${Date.now()}.png`;
+        const filename = `${Date.now()}.jpg`;
 
         // upload the image then insert image url again.
         const url = await uploadProductImage({
@@ -244,7 +245,7 @@ const AddProductScreen = () => {
         const url = await uploadProductImage({
           product_id,
           base64,
-          filename: `product_image.png`,
+          filename: `product_image.jpg`,
           // filename: `${product_id}.png`,
         });
         if (url) product_image_url = url;
@@ -258,7 +259,7 @@ const AddProductScreen = () => {
           base64 = removeBase64String(base64);
         }
 
-        const filename = `${Date.now()}.png`;
+        const filename = `${Date.now()}.jpg`;
 
         // upload the image then insert image url again.
         const url = await uploadProductImage({
@@ -310,19 +311,16 @@ const AddProductScreen = () => {
         let result = await ImagePicker.launchCameraAsync({
           cameraType: ImagePicker.CameraType.back,
           allowsEditing: true,
-          quality: 0.5,
-          base64: true,
+          quality: 1,
         });
 
         if (!result.canceled) {
-          const asset = result.assets[0];
+          const photo = await shrinkPhoto(result.assets[0].uri);
           // @ts-ignore
           inputRefs.current?.product_name.focus();
           setProductInfo((pre) => ({
             ...pre,
-            image: `data:${
-              asset.mimeType ?? "image/png"
-            };base64,${asset.base64!}`,
+            image: photo,
           }));
         }
       } else if (val === "pick_photo") {
@@ -330,19 +328,16 @@ const AddProductScreen = () => {
           mediaTypes: "images",
           allowsEditing: true,
           aspect: [1, 1],
-          base64: true,
           quality: 1,
         });
 
         if (!result.canceled) {
-          const asset = result.assets[0];
+          const photo = await shrinkPhoto(result.assets[0].uri);
           // @ts-ignore
           inputRefs.current?.product_name.focus();
           setProductInfo((pre) => ({
             ...pre,
-            image: `data:${
-              asset.mimeType ?? "image/png"
-            };base64,${asset.base64!}`,
+            image: photo,
           }));
         }
       }
@@ -374,12 +369,11 @@ const AddProductScreen = () => {
         let result = await ImagePicker.launchCameraAsync({
           cameraType: ImagePicker.CameraType.back,
           allowsEditing: true,
-          quality: 0.5,
-          base64: true,
+          quality: 1,
         });
 
         if (!result.canceled) {
-          const asset = result.assets[0];
+          const photo = await shrinkPhoto(result.assets[0].uri);
           // @ts-ignore
           inputRefs.current?.product_name.focus();
           setProductInfo((pre) => ({
@@ -389,9 +383,7 @@ const AddProductScreen = () => {
                 ? pre.extra_attachments
                 : []),
               {
-                image: `data:${
-                  asset.mimeType ?? "image/png"
-                };base64,${asset.base64!}`,
+                image: photo,
               },
             ],
           }));
@@ -401,12 +393,11 @@ const AddProductScreen = () => {
           mediaTypes: "images",
           allowsEditing: true,
           aspect: [1, 1],
-          base64: true,
           quality: 1,
         });
 
         if (!result.canceled) {
-          const asset = result.assets[0];
+          const photo = await shrinkPhoto(result.assets[0].uri);
           // @ts-ignore
           inputRefs.current?.product_name.focus();
           setProductInfo((pre) => ({
@@ -415,9 +406,7 @@ const AddProductScreen = () => {
               // @ts-ignore
               ...pre.extra_attachments,
               {
-                image: `data:${
-                  asset.mimeType ?? "image/png"
-                };base64,${asset.base64!}`,
+                image: photo,
               },
             ],
           }));
