@@ -1,7 +1,8 @@
 import { ThemeProvider } from "expo-router/react-navigation";
 import { router, useSegments } from "expo-router";
 import { SplashScreen } from "expo-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Platform } from "react-native";
 import "react-native-reanimated";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
@@ -13,6 +14,7 @@ import "@/global.css";
 import { Session } from "@supabase/supabase-js";
 import { ensureSession, supabase } from "@src/network/supabase";
 import { registerDeviceToken, subscribeToTokenRefresh } from "@src/network/fcm";
+import { needsPhotoDownload } from "@src/helper/productImages";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { Sheets } from "@/src/sheets";
 import { StackNavigator } from "@/src/navigation";
@@ -50,6 +52,8 @@ const RootLayout = () => {
   const [session, setSession] = useState<Session | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const segments = useSegments();
+  /** Signed in before the app kept photos on the phone, or quit half way. */
+  const photosPending = useRef(false);
 
   useEffect(() => {
     if (authReady && fontsLoaded) SplashScreen.hideAsync();
@@ -60,11 +64,14 @@ const RootLayout = () => {
 
     // getSession() returns a cached access token even after it expired.
     // Refresh first so child screens never hit PostgREST / realtime with a dead JWT.
-    ensureSession(true).then((next) => {
-      if (!mounted) return;
-      setSession(next);
-      setAuthReady(true);
-    });
+    Promise.all([ensureSession(true), needsPhotoDownload()]).then(
+      ([next, needsPhotos]) => {
+        if (!mounted) return;
+        photosPending.current = !!next && needsPhotos;
+        setSession(next);
+        setAuthReady(true);
+      },
+    );
 
     const { data: listener } = supabase.auth.onAuthStateChange(
       (event, nextSession) => {
@@ -93,8 +100,9 @@ const RootLayout = () => {
     const onLoginScreen = segments[0] === "login";
     if (!session && !onLoginScreen) {
       router.replace("/login");
-    } else if (session && onLoginScreen) {
-      router.replace("/");
+    } else if (session && (onLoginScreen || photosPending.current)) {
+      photosPending.current = false;
+      router.replace(Platform.OS === "web" ? "/" : "/download-photos");
     }
   }, [authReady, fontsLoaded, session, segments]);
 

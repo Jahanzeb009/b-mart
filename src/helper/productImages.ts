@@ -1,133 +1,201 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { File } from "expo-file-system";
-import { Image, type ImageRef, type ImageSource } from "expo-image";
+import { Directory, File, Paths } from "expo-file-system";
+import { Image, type ImageSource } from "expo-image";
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import { Platform } from "react-native";
 
 /**
- * Product photos are uploaded full size, and Android decodes cached photos one
- * at a time, so one huge photo holds up every card behind it. For each photo the
- * user scrolls to, a small copy is kept in the disk cache along with a blurred
- * preview (thumbhash) that can be painted before the photo is ready.
+ * Every product photo is kept on the phone, so lists never wait for the network.
+ * They are all downloaded once after login (`app/download-photos.tsx`); after
+ * that Home only fetches new or replaced ones. A replaced photo has a new URL,
+ * so the URL alone tells whether the phone already has it.
+ *
+ * Not on web, where the browser caches photos itself.
  */
-type Entry = { hash?: string; thumb?: boolean };
-
-const STORAGE_KEY = "@product_images_jpeg";
-const MAX_ENTRIES = 1000;
-/** Longest side in pixels; a card is about half a phone screen wide. */
-const THUMB_SIZE = 540;
-/** Wait for scrolling to calm down before doing any work. */
-const IDLE_MS = 800;
+type Product = {
+  image?: string | null;
+  extra_attachments?: { image?: string }[] | Record<string, string>[] | null;
+};
 
 const enabled = Platform.OS !== "web";
-const entries = new Map<string, Entry>();
-const queue = new Set<string>();
-let timer: ReturnType<typeof setTimeout> | undefined;
-let working = false;
+const READY_KEY = "@product_photos_ready";
+/** Longest side of the card copy; a card is about half a phone screen wide. */
+const CARD_SIZE = 540;
+const CARD = "card-";
+/** Unfinished files, so a download cut short is never taken for a photo. */
+const TEMP = "temp-";
+const PARALLEL = 4;
 
-const thumbKey = (url: string) => `thumb-jpeg-${THUMB_SIZE}:${url}`;
+/** Names of the files on the phone, read once so that cards can look them up. */
+const saved = new Set<string>();
+/** Photos the server no longer has. Trying again would not help. */
+const gone = new Set<string>();
+const running = new Map<string, Promise<boolean>>();
 
-// Starts when the app loads, so it is normally ready before the first card.
-const restored = enabled
-  ? AsyncStorage.getItem(STORAGE_KEY)
-      .then((saved) => {
-        if (!saved) return;
-        for (const [url, entry] of JSON.parse(saved) as [string, Entry][]) {
-          if (!entries.has(url)) entries.set(url, entry);
-        }
-      })
-      .catch(() => {})
-  : Promise.resolve();
+const folder = () => new Directory(Paths.cache, "product_photos");
 
-const schedule = () => {
-  clearTimeout(timer);
-  timer = setTimeout(processQueue, IDLE_MS);
+const nameOf = (url: string) =>
+  (url.split("/product_images/").pop() ?? url).replace(/[^\w.-]/g, "_");
+
+if (enabled) {
+  try {
+    folder().create({ intermediates: true, idempotent: true });
+    for (const item of folder().list()) {
+      if (item.name.startsWith(TEMP)) item.delete();
+      else saved.add(item.name);
+    }
+  } catch (e) {
+    console.log("product photos folder error -> ", e);
+  }
+}
+
+const localUri = (name: string) =>
+  saved.has(name) ? new File(folder(), name).uri : undefined;
+
+/** Photo for a product card: the small copy if the phone has it. */
+export const getCardImage = (url: string): ImageSource => {
+  const name = nameOf(url);
+  return { uri: localUri(CARD + name) ?? localUri(name) ?? url };
 };
 
-/**
- * `writeToCacheAsync` stores an image as PNG, which is about eight times larger
- * and slower to open for photos, so it is given a JPEG file instead.
- */
-const cacheAsJpeg = async (image: ImageRef, key: string) => {
-  const context = ImageManipulator.manipulate(image);
-  const rendered = await context.renderAsync();
+/** Full photo, from the phone if it is there. */
+export const getFullImage = (url: string) => localUri(nameOf(url)) ?? url;
+
+/** Moves a finished file into place under its real name. */
+const keep = async (file: File, name: string) => {
+  const target = new File(folder(), name);
+  if (target.exists) target.delete();
+  await file.move(target);
+  saved.add(name);
+};
+
+const saveCardCopy = async (name: string) => {
+  const small = await Image.loadAsync(
+    { uri: new File(folder(), name).uri },
+    { maxWidth: CARD_SIZE, maxHeight: CARD_SIZE },
+  );
+  const context = ImageManipulator.manipulate(small);
   try {
-    const { uri } = await rendered.saveAsync({
-      format: SaveFormat.JPEG,
-      compress: 0.8,
-    });
+    const rendered = await context.renderAsync();
     try {
-      await Image.writeToCacheAsync(uri, key);
+      const { uri } = await rendered.saveAsync({
+        format: SaveFormat.JPEG,
+        compress: 0.8,
+      });
+      await keep(new File(uri), CARD + name);
     } finally {
-      new File(uri).delete();
+      rendered.release();
     }
   } finally {
-    rendered.release();
     context.release();
-  }
-};
-
-const makeEntry = async (url: string): Promise<Entry> => {
-  // Comes from the disk cache if the card already loaded it.
-  const small = await Image.loadAsync(
-    { uri: url },
-    { maxWidth: THUMB_SIZE, maxHeight: THUMB_SIZE },
-  );
-  try {
-    const hash = await Image.generateThumbhashAsync(small);
-    await cacheAsJpeg(small, thumbKey(url));
-    return { hash, thumb: true };
-  } finally {
     small.release();
   }
 };
 
-const processQueue = async () => {
-  if (working) return;
-  const url = queue.values().next().value;
-  if (!url) return;
-
-  working = true;
-  queue.delete(url);
+const download = async (url: string, needsCard: boolean) => {
+  const name = nameOf(url);
   try {
-    await restored;
-    if (!entries.has(url)) {
-      entries.set(url, await makeEntry(url));
-      if (!queue.size || entries.size % 20 === 0) await save();
+    if (!saved.has(name)) {
+      const temp = new File(folder(), TEMP + name);
+      await File.downloadFileAsync(url, temp, { idempotent: true });
+      await keep(temp, name);
     }
+    if (needsCard && !saved.has(CARD + name)) await saveCardCopy(name);
+    return true;
   } catch (e) {
-    console.log("product image preview error -> ", e);
-  } finally {
-    working = false;
-    // New cards coming in push this back, so it never competes with a scroll.
-    if (queue.size) {
-      clearTimeout(timer);
-      timer = setTimeout(processQueue, 50);
+    console.log("product photo download error -> ", e);
+    // Supabase answers 400 for a file that doesn't exist.
+    if (/status:? (400|404)/.test(String(e))) {
+      gone.add(url);
+      return true;
+    }
+    return false;
+  }
+};
+
+/** URL -> whether it is shown on a card. */
+const photosOf = (products: Product[]) => {
+  const photos = new Map<string, boolean>();
+  for (const { image, extra_attachments } of products) {
+    for (const extra of extra_attachments ?? []) {
+      if (extra?.image)
+        photos.set(extra.image, photos.get(extra.image) ?? false);
+    }
+    if (image) photos.set(image, true);
+  }
+  return photos;
+};
+
+const removeUnused = (photos: Map<string, boolean>) => {
+  const used = new Set<string>();
+  for (const url of photos.keys()) {
+    used.add(nameOf(url));
+    used.add(CARD + nameOf(url));
+  }
+  for (const name of [...saved]) {
+    if (used.has(name)) continue;
+    saved.delete(name);
+    try {
+      new File(folder(), name).delete();
+    } catch (e) {
+      console.log("product photo delete error -> ", e);
     }
   }
 };
 
-const save = () =>
-  AsyncStorage.setItem(
-    STORAGE_KEY,
-    JSON.stringify([...entries].slice(-MAX_ENTRIES)),
+/**
+ * Downloads the photos the phone doesn't have yet and removes the ones no
+ * product uses. Returns how many failed.
+ */
+export const syncProductPhotos = async (
+  products: Product[],
+  {
+    onProgress,
+    signal,
+  }: {
+    onProgress?: (done: number, total: number) => void;
+    signal?: AbortSignal;
+  } = {},
+) => {
+  // An empty list is more likely a failed load than an empty shop.
+  if (!enabled || !products.length) return 0;
+
+  const photos = photosOf(products);
+  const missing = [...photos].filter(
+    ([url, needsCard]) =>
+      !gone.has(url) &&
+      (!saved.has(nameOf(url)) ||
+        (needsCard && !saved.has(CARD + nameOf(url)))),
   );
+  let next = 0;
+  let done = 0;
+  let failed = 0;
+  onProgress?.(0, missing.length);
 
-/** Source and blurred preview for a product photo at card size. */
-export const getProductImage = (
-  url: string,
-): { source: ImageSource; placeholder?: ImageSource } => {
-  const entry = entries.get(url);
-  return {
-    // If the small copy was evicted, the original is downloaded from `uri`.
-    source: entry?.thumb ? { uri: url, cacheKey: thumbKey(url) } : { uri: url },
-    placeholder: entry?.hash ? { thumbhash: entry.hash } : undefined,
+  const worker = async () => {
+    while (next < missing.length && !signal?.aborted) {
+      const [url, needsCard] = missing[next++];
+      let job = running.get(url);
+      if (!job) {
+        job = download(url, needsCard).finally(() => running.delete(url));
+        running.set(url, job);
+      }
+      if (!(await job)) failed++;
+      onProgress?.(++done, missing.length);
+    }
   };
+  await Promise.all(Array.from({ length: PARALLEL }, worker));
+
+  if (!signal?.aborted) removeUnused(photos);
+  return failed;
 };
 
-/** Call when a product card is on screen or about to be. */
-export const rememberProductImage = (url: string) => {
-  if (!enabled || entries.has(url)) return;
-  queue.add(url);
-  schedule();
-};
+/** True until the user has been through the download screen once. */
+export const needsPhotoDownload = async () =>
+  enabled && (await AsyncStorage.getItem(READY_KEY).catch(() => null)) === null;
+
+export const markPhotosReady = () =>
+  AsyncStorage.setItem(READY_KEY, "1").catch(() => {});
+
+// Left over from version 2.0, which kept an index of small copies.
+AsyncStorage.removeItem("@product_images_jpeg").catch(() => {});

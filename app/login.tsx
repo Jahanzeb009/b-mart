@@ -1,5 +1,5 @@
 import { useTheme } from "@src/theme";
-import { router, Stack } from "expo-router";
+import { Stack } from "expo-router";
 import { useRef, useState } from "react";
 import {
   Alert,
@@ -44,8 +44,7 @@ const Login = () => {
       Alert.alert("Login failed", error.message);
       return;
     }
-
-    router.replace("/");
+    // The root layout moves on once it sees the session.
   };
 
   return (

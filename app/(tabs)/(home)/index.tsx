@@ -18,6 +18,7 @@ import { useTheme } from "@src/theme";
 import { router, Stack } from "expo-router";
 import { deleteProducts, getCategories } from "@network";
 import { useRealtimeTable } from "@src/hooks/useRealtimeTable";
+import { syncProductPhotos } from "@src/helper/productImages";
 import { useSyncOnFocus } from "@src/hooks/useSyncOnFocus";
 import { ProductRenderItem } from "@components/ProductRenderItem";
 import * as Haptics from "expo-haptics";
@@ -81,6 +82,20 @@ const Home = () => {
   });
 
   useSyncOnFocus(sync);
+
+  // Fetches photos that were added or replaced. Waits for the sync to settle.
+  useEffect(() => {
+    if (isSyncing) return;
+    const controller = new AbortController();
+    const timer = setTimeout(
+      () => syncProductPhotos(productList, { signal: controller.signal }),
+      3000,
+    );
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [productList, isSyncing]);
 
   const [isEditingMode, setIsEditingMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
