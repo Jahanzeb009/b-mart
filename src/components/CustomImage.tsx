@@ -11,6 +11,8 @@ import Animated, { measure, useAnimatedRef } from "react-native-reanimated";
 import { runOnJS, runOnUI } from "react-native-worklets";
 import { Image } from "react-native";
 
+const NO_IMAGE = require("../../assets/images/icon_grey.png");
+
 type Props = {
   // source: FastImageProps["source"];
   // resizeMode?: FastImageProps["resizeMode"];
@@ -28,6 +30,9 @@ const CustomImage = ({
   blurRadius
 }: Props) => {
   const [isLoading, setIsLoading] = useState(false);
+  // Remembers which photo failed, so that a new one is tried again.
+  const [failedUri, setFailedUri] = useState<string | null>(null);
+  const failed = !!source?.uri && source.uri === failedUri;
   const { colors } = useTheme();
   const imageRef = useAnimatedRef<Animated.View>();
 
@@ -46,11 +51,16 @@ const CustomImage = ({
     >
       {/* <FastImage */}
       <Image
-        source={source}
+        source={failed ? NO_IMAGE : source}
         blurRadius={blurRadius}
         onLoadStart={() => setIsLoading(true)}
         onLoadEnd={() => setIsLoading(false)}
-        style={[StyleSheet.absoluteFill, imageStyle]}
+        // Android sends no onLoadEnd for a photo that can't be opened.
+        onError={() => {
+          setIsLoading(false);
+          setFailedUri(source?.uri ?? null);
+        }}
+        style={[StyleSheet.absoluteFill, styles.image, imageStyle]}
         resizeMode={resizeMode}
       />
       {isLoading && <ImageLoader />}
@@ -67,6 +77,8 @@ const CustomImage = ({
 };
 
 const styles = StyleSheet.create({
+  // Without a size, a bundled image is drawn at its own size and gets cut off.
+  image: { width: "100%", height: "100%" },
   container: {
     overflow: "hidden",
     borderRadius: 10,

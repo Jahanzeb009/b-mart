@@ -1,3 +1,4 @@
+import { getFullImage } from "@src/helper/productImages";
 import {
   View,
   StyleSheet,
@@ -49,7 +50,7 @@ const ProductDetails = () => {
     if (!image || !m) return;
     setIsImageViewOpen(true);
     setViewerSource({
-      image,
+      image: getFullImage(image),
       pageX: m.pageX,
       pageY: m.pageY,
       width: m.width,
@@ -154,7 +155,7 @@ const ProductDetails = () => {
                 <CustomImage
                   source={
                     product.image
-                      ? { uri: product.image }
+                      ? { uri: getFullImage(product.image) }
                       : require("../../assets/images/icon_grey.png")
                   }
                   resizeMode="cover"
@@ -304,7 +305,7 @@ const ProductDetails = () => {
                       {extra_attachments.map((item, index) => (
                         <Box key={index} className="w-1/3 p-1">
                           <CustomImage
-                            source={{ uri: item?.image }}
+                            source={{ uri: item?.image && getFullImage(item.image) }}
                             onPress={(m) => openViewer(item?.image, m)}
                             style={{
                               width: "100%",

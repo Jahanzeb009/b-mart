@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { ensureSession, supabase } from "../network/supabase";
+import { onRowSaved } from "../helper/savedRows";
 
 type Row = {
   id: string;
@@ -33,6 +34,10 @@ export function useRealtimeTable<T extends Row>({
 
   const dataRef = useRef<T[]>([]);
   const tsRef = useRef<string | null>(null);
+  // Newest server time up to which every change has been fetched. Not the
+  // phone's clock, which may be ahead, and not moved by single rows (realtime
+  // or just saved): both would make the next sync skip changes.
+  const syncedToRef = useRef<string | null>(null);
 
   useEffect(() => {
     dataRef.current = data;
@@ -66,8 +71,14 @@ export function useRealtimeTable<T extends Row>({
     (rows: T[]) => {
       if (!rows.length) return;
       const map = new Map(dataRef.current.map((r) => [r.id, r]));
-      rows.forEach((r) => map.set(r.id, r));
+      rows.forEach((r) => {
+        // A slow answer must not bring back an older version of a row.
+        const current = map.get(r.id)?.updated_at;
+        if (current && r.updated_at && r.updated_at < current) return;
+        map.set(r.id, r);
+      });
       const next = Array.from(map.values());
+      dataRef.current = next;
       const ts = maxTs(rows, tsRef.current);
       setData(next);
       setLastSyncAt(ts);
@@ -81,6 +92,7 @@ export function useRealtimeTable<T extends Row>({
       if (!ids.length) return;
       const set = new Set(ids);
       const next = dataRef.current.filter((r) => !set.has(r.id));
+      dataRef.current = next;
       const ts = new Date().toISOString();
       setData(next);
       setLastSyncAt(ts);
@@ -110,13 +122,17 @@ export function useRealtimeTable<T extends Row>({
       const session = await ensureSession();
       if (!session) return;
       let q = supabase.from(table).select(selectQuery);
-      if (tsRef.current) q = q.gt("updated_at", tsRef.current);
+      if (syncedToRef.current) q = q.gt("updated_at", syncedToRef.current);
       const { data: rows, error } = await q;
       if (error) {
         console.log("[useRealtimeTable] deltaSync error", error.message);
         return;
       }
-      if (rows && rows.length > 0) upsertRows(rows as unknown as T[]);
+      if (rows && rows.length > 0) {
+        const fetched = rows as unknown as T[];
+        upsertRows(fetched);
+        syncedToRef.current = maxTs(fetched, syncedToRef.current);
+      }
     } finally {
       setIsSyncing(false);
     }
@@ -152,6 +168,8 @@ export function useRealtimeTable<T extends Row>({
         .map((r) => r.id);
       if (removedIds.length) removeRows(removedIds);
 
+      const serverTs = maxTs((idRows ?? []) as unknown as T[], null);
+
       if (toFetch.length) {
         const { data: fullRows, error: fErr } = await supabase
           .from(table)
@@ -159,8 +177,10 @@ export function useRealtimeTable<T extends Row>({
           .in("id", toFetch);
         if (!fErr && fullRows && fullRows.length) {
           upsertRows(fullRows as unknown as T[]);
+          syncedToRef.current = serverTs;
         }
       } else {
+        syncedToRef.current = serverTs;
         const ts = new Date().toISOString();
         setLastSyncAt(ts);
         persist(dataRef.current, ts);
@@ -185,6 +205,7 @@ export function useRealtimeTable<T extends Row>({
             const parsed = JSON.parse(cached) as T[];
             setData(parsed);
             dataRef.current = parsed;
+            syncedToRef.current = maxTs(parsed, null);
           } catch {}
         }
         if (cachedTs) {
@@ -247,6 +268,11 @@ export function useRealtimeTable<T extends Row>({
     });
     return () => sub.remove();
   }, [isHydrated, deltaSync]);
+
+  useEffect(
+    () => onRowSaved(table, (row) => upsertRows([row])),
+    [table, upsertRows],
+  );
 
   const fetchSingleRowRef = useRef(fetchSingleRow);
   fetchSingleRowRef.current = fetchSingleRow;

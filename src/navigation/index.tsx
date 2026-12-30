@@ -48,6 +48,7 @@ export const StackNavigator = ({
         }}
       />
       <Stack.Screen name="login" options={{ headerShown: false }} />
+      <Stack.Screen name="download-photos" options={{ headerShown: false }} />
     </Stack>
   );
 };

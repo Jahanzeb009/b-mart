@@ -156,7 +156,7 @@ const uploadProductImage = async ({
   product_id,
   base64,
   filename,
-  mimeType = "image/png",
+  mimeType = "image/jpeg",
 }: {
   product_id: string;
   base64: string;

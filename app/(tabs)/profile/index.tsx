@@ -140,8 +140,7 @@ const Profile = () => {
             maximumValue={KHATA_UNDO_MAX_SEC}
             step={KHATA_UNDO_STEP_SEC}
             value={seconds}
-            onValueChange={(value) => setDelaySeconds(value, false)}
-            onSlidingComplete={(value) => setDelaySeconds(value, true)}
+            onValueChange={setDelaySeconds}
             minimumTrackTintColor={colors.primary}
             maximumTrackTintColor={colors.border}
             thumbTintColor={colors.primary}
