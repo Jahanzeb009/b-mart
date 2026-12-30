@@ -1,5 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { useCallback, useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 
 const STORAGE_KEY = "settings:khataUndoDelaySec";
 
@@ -17,26 +17,57 @@ const clampStep = (value: number) => {
   );
 };
 
-export const useKhataUndoDelay = () => {
-  const [seconds, setSeconds] = useState(KHATA_UNDO_DEFAULT_SEC);
+// Shared by every screen: the Khata tab stays mounted, so it has to hear about
+// a change made in Profile.
+let current = KHATA_UNDO_DEFAULT_SEC;
+let loaded = false;
+const listeners = new Set<() => void>();
 
-  useEffect(() => {
-    AsyncStorage.getItem(STORAGE_KEY).then((raw) => {
-      if (raw == null) return;
-      const parsed = Number.parseInt(raw, 10);
-      if (Number.isFinite(parsed)) setSeconds(clampStep(parsed));
-    });
-  }, []);
+const update = (next: number) => {
+  current = next;
+  listeners.forEach((listener) => listener());
+};
 
-  const setDelaySeconds = useCallback((value: number, persist = true) => {
-    const next = clampStep(value);
-    setSeconds(next);
-    if (persist) void AsyncStorage.setItem(STORAGE_KEY, String(next));
-  }, []);
+const load = async () => {
+  if (loaded) return;
+  loaded = true;
+  try {
+    const raw = await AsyncStorage.getItem(STORAGE_KEY);
+    const parsed = Number.parseInt(raw ?? "", 10);
+    // Don't undo a change made while this was loading.
+    if (Number.isFinite(parsed) && current === KHATA_UNDO_DEFAULT_SEC)
+      update(clampStep(parsed));
+  } catch (e) {
+    console.log("khata undo delay load error -> ", e);
+  }
+};
 
-  return {
-    seconds,
-    delayMs: seconds * 1000,
-    setDelaySeconds,
+const subscribe = (listener: () => void) => {
+  listeners.add(listener);
+  void load();
+  return () => {
+    listeners.delete(listener);
   };
+};
+
+/**
+ * Saves on every step, because the Expo UI slider has no `onSlidingComplete`.
+ */
+const setDelaySeconds = (value: number) => {
+  const next = clampStep(value);
+  if (next === current) return;
+  update(next);
+  AsyncStorage.setItem(STORAGE_KEY, String(next)).catch((e) =>
+    console.log("khata undo delay save error -> ", e),
+  );
+};
+
+export const useKhataUndoDelay = () => {
+  const seconds = useSyncExternalStore(
+    subscribe,
+    () => current,
+    () => KHATA_UNDO_DEFAULT_SEC,
+  );
+
+  return { seconds, delayMs: seconds * 1000, setDelaySeconds };
 };
