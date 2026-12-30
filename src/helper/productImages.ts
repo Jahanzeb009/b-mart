@@ -113,6 +113,22 @@ const download = async (url: string, needsCard: boolean) => {
   }
 };
 
+/** Keeps a photo that was just uploaded, so the list shows it at once. */
+export const keepUploadedPhoto = async (url: string, base64: string) => {
+  if (!enabled) return;
+  const name = nameOf(url);
+  try {
+    const temp = new File(folder(), TEMP + "upload-" + name);
+    temp.create({ overwrite: true });
+    await temp.write(base64, { encoding: "base64" });
+    await keep(temp, name);
+    await saveCardCopy(name);
+  } catch (e) {
+    // The list then loads it from the network.
+    console.log("keep uploaded photo error -> ", e);
+  }
+};
+
 /** URL -> whether it is shown on a card. */
 const photosOf = (products: Product[]) => {
   const photos = new Map<string, boolean>();

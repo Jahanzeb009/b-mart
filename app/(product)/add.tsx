@@ -9,6 +9,8 @@ import {
 } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 import { shrinkPhoto } from "@src/helper/shrinkPhoto";
+import { keepUploadedPhoto } from "@src/helper/productImages";
+import { rowSaved } from "@src/helper/savedRows";
 import { useEffect, useRef, useState } from "react";
 import { useTheme } from "@src/theme";
 import {
@@ -137,6 +139,7 @@ const AddProductScreen = () => {
 
       const isURL = isHttpsUrl(productInfo.image);
       let product_image_url = "";
+      let uploaded = "";
 
       if (productInfo.image && !isURL) {
         let base64 = productInfo.image;
@@ -153,7 +156,10 @@ const AddProductScreen = () => {
 
         // The file name stays the same, so without this the old photo would
         // keep coming from the image cache.
-        if (url) product_image_url = `${url}?v=${Date.now()}`;
+        if (url) {
+          product_image_url = `${url}?v=${Date.now()}`;
+          uploaded = base64;
+        }
       }
 
       const attachments = [];
@@ -204,6 +210,10 @@ const AddProductScreen = () => {
         return;
       }
 
+      if (uploaded) await keepUploadedPhoto(product_image_url, uploaded);
+      const saved = product_update_response && product_update_response.data?.[0];
+      if (saved) rowSaved("products", saved);
+
       router.dismissTo("/");
       setIsLoading(false);
     } catch (e) {
@@ -233,6 +243,7 @@ const AddProductScreen = () => {
 
       // check if product image selected
       let product_image_url = "";
+      let uploaded = "";
 
       if (productInfo.image) {
         let base64 = productInfo.image;
@@ -248,7 +259,10 @@ const AddProductScreen = () => {
           filename: `product_image.jpg`,
           // filename: `${product_id}.png`,
         });
-        if (url) product_image_url = url;
+        if (url) {
+          product_image_url = url;
+          uploaded = base64;
+        }
       }
 
       const attachments = [];
@@ -287,6 +301,10 @@ const AddProductScreen = () => {
         Alert.alert("Error", product_response?.error?.message);
         return;
       }
+
+      if (uploaded) await keepUploadedPhoto(product_image_url, uploaded);
+      if (product_response && product_response.data)
+        rowSaved("products", product_response.data);
 
       router.back();
     } catch (error) {
