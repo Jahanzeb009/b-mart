@@ -1,7 +1,7 @@
 import { Image } from "expo-image";
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 
-/** Longest side in pixels; keep in step with `scripts/shrink-photos.mjs`. */
+/** Longest side in pixels. */
 const MAX_SIZE = 1600;
 
 /**
